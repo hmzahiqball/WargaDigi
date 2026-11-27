@@ -249,6 +249,14 @@ Route::middleware(['auth', 'role:Ketua RT'])->prefix('rt')->group(function () {
     // Pendataan Keluarga & Kepala Keluarga oleh RT.
     Route::get('/keluarga/create', [\App\Http\Controllers\Rt\KeluargaController::class, 'create'])->name('rt.keluarga.create');
     Route::post('/keluarga', [\App\Http\Controllers\Rt\KeluargaController::class, 'store'])->name('rt.keluarga.store');
+    // Import KK via Excel (1 baris = 1 KK). Didaftarkan sebelum /keluarga/{keluarga}.
+    Route::get('/keluarga/impor', [\App\Http\Controllers\Rt\ImporKeluargaController::class, 'form'])->name('rt.keluarga.impor');
+    Route::get('/keluarga/impor/template', [\App\Http\Controllers\Rt\ImporKeluargaController::class, 'template'])->name('rt.keluarga.impor.template');
+    Route::post('/keluarga/impor/pratinjau', [\App\Http\Controllers\Rt\ImporKeluargaController::class, 'pratinjau'])
+        ->middleware('throttle:20,1')->name('rt.keluarga.impor.pratinjau');
+    Route::post('/keluarga/impor/simpan', [\App\Http\Controllers\Rt\ImporKeluargaController::class, 'simpan'])->name('rt.keluarga.impor.simpan');
+    Route::get('/keluarga/impor/link/{kunci}', [\App\Http\Controllers\Rt\ImporKeluargaController::class, 'unduhLink'])
+        ->where('kunci', '[A-Za-z0-9]{32}')->name('rt.keluarga.impor.link');
     // Detail satu keluarga (KK) + daftar anggota.
     Route::get('/keluarga/{keluarga}', [\App\Http\Controllers\Rt\KeluargaController::class, 'show'])->name('rt.keluarga.show');
     // Buat ulang link aktivasi akun pemegang keluarga.

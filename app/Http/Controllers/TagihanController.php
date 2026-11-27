@@ -29,7 +29,7 @@ class TagihanController extends Controller
             $unit = 'RT';
             $rt_id = $user->rt_id;
             if (!$rt_id) {
-                $penduduk = \App\Models\Penduduk::with('keluarga')->where('nik', $user->nik)->first();
+                $penduduk = $user->penduduk()->with('keluarga')->first();
                 if ($penduduk && $penduduk->keluarga) {
                     $rt_id = $penduduk->keluarga->rt_id;
                 }
@@ -475,7 +475,7 @@ class TagihanController extends Controller
 
         // Pengingat lewat notifikasi aplikasi + push browser (WhatsApp/email belum dipakai).
         $kepala = $pembayaran->keluarga->kepalaKeluarga;
-        $user = \App\Services\NotificationService::userDariNik($kepala?->nik);
+        $user = $pembayaran->keluarga->akunPemegang();
         if (! $user) {
             return redirect()->back()->with('warning', 'Warga ini belum memiliki akun aktif, pengingat tidak dapat dikirim.');
         }

@@ -14,6 +14,7 @@ class UmkmUsaha extends Model
 
     protected $fillable = [
         'nik',
+        'user_id',
         'nama_usaha',
         'kategori_umkm_id',
         'deskripsi',
@@ -31,6 +32,25 @@ class UmkmUsaha extends Model
         'klikWA' => 'integer',
     ];
 
+    /** Pemilik usaha dihubungkan lewat user_id; kolom nik hanya salinan (boleh kosong). */
+    protected static function booted(): void
+    {
+        static::saving(function (UmkmUsaha $usaha): void {
+            if (! $usaha->user_id && filled($usaha->nik)) {
+                $usaha->user_id = User::where('nik', $usaha->nik)->value('id');
+            }
+            if ($usaha->user_id && $usaha->isDirty('user_id')) {
+                $usaha->nik = User::whereKey($usaha->user_id)->value('nik') ?: null;
+            }
+        });
+    }
+
+    /** Apakah usaha ini milik akun tersebut. */
+    public function dimilikiOleh(?User $user): bool
+    {
+        return $user !== null && $this->user_id !== null && $this->user_id === $user->getKey();
+    }
+
     public function kategori_umkm()
     {
         return $this->belongsTo(KategoriUmkm::class, 'kategori_umkm_id');
@@ -44,13 +64,13 @@ class UmkmUsaha extends Model
 
     public function user()
     {
-        return $this->belongsTo(User::class, 'nik', 'nik');
+        return $this->belongsTo(User::class, 'user_id');
     }
 
 
     public function pemilik()
     {
-        return $this->belongsTo(User::class, 'nik', 'nik');
+        return $this->belongsTo(User::class, 'user_id');
     }
 
 
@@ -93,10 +113,10 @@ class UmkmUsaha extends Model
      */
     public static function nomorKontakProfil(?User $user): ?string
     {
-        if (! $user || ! $user->nik) {
+        if (! $user || ! $user->penduduk_id) {
             return null;
         }
-        $penduduk = Penduduk::with('keluarga')->where('nik', $user->nik)->first();
+        $penduduk = $user->penduduk()->with('keluarga')->first();
 
         return self::normalisasiWa($penduduk?->no_wa) ?? self::normalisasiWa($penduduk?->keluarga?->no_wa);
     }
@@ -107,10 +127,10 @@ class UmkmUsaha extends Model
      */
     public static function alamatProfil(?User $user): ?string
     {
-        if (! $user || ! $user->nik) {
+        if (! $user || ! $user->penduduk_id) {
             return null;
         }
-        $penduduk = Penduduk::with('keluarga.rt')->where('nik', $user->nik)->first();
+        $penduduk = $user->penduduk()->with('keluarga.rt')->first();
         $keluarga = $penduduk?->keluarga;
 
         $alamat = collect([$penduduk?->alamat_domisili, $keluarga?->alamat_domisili, $keluarga?->alamat, $penduduk?->alamat])

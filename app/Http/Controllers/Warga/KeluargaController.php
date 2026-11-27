@@ -109,7 +109,7 @@ class KeluargaController extends Controller
 
         // Pemegang akun keluarga (bisa kepala keluarga atau anggota lain yang
         // ditetapkan melalui pemindahan akun).
-        $isPemegangAkun = $penduduk->nik === $keluarga->nikPemegangAkun();
+        $isPemegangAkun = $penduduk->id === $keluarga->idPemegangAkun();
 
         // Anggota: kepala keluarga paling atas, lalu nama.
         $anggota = $keluarga->anggota()
@@ -118,7 +118,7 @@ class KeluargaController extends Controller
             ->get();
 
         // Akun keluarga (pemegang akun aktual).
-        $akun = \App\Models\User::where('nik', $keluarga->nikPemegangAkun())->first();
+        $akun = $keluarga->akunPemegang();
 
         // Riwayat pengajuan (semua jenis) — tampilkan ringkas 5 terbaru di index.
         $riwayat = MutasiWarga::where('keluarga_id', $keluarga->id)
@@ -163,7 +163,7 @@ class KeluargaController extends Controller
             return redirect()->route('warga.dashboard')->with('error', 'Data keluarga tidak ditemukan.');
         }
 
-        if ($penduduk->nik !== $keluarga->nikPemegangAkun()) {
+        if ($penduduk->id !== $keluarga->idPemegangAkun()) {
             return redirect()->route('warga.keluarga.index')
                 ->with('error', 'Hanya pemegang akun keluarga yang dapat mengajukan perubahan KK.');
         }
@@ -185,7 +185,7 @@ class KeluargaController extends Controller
         }
 
         // Hanya pemegang akun keluarga.
-        if ($penduduk->nik !== $keluarga->nikPemegangAkun()) {
+        if ($penduduk->id !== $keluarga->idPemegangAkun()) {
             return redirect()->route('warga.keluarga.index')
                 ->with('error', 'Hanya pemegang akun keluarga yang dapat mengajukan perubahan KK.');
         }
@@ -253,7 +253,7 @@ class KeluargaController extends Controller
             return redirect()->route('warga.dashboard')->with('error', 'Data keluarga tidak ditemukan.');
         }
 
-        if ($penduduk->nik !== $keluarga->nikPemegangAkun()) {
+        if ($penduduk->id !== $keluarga->idPemegangAkun()) {
             abort(403, 'Hanya pemegang akun keluarga yang dapat menambah anggota.');
         }
 
@@ -283,7 +283,7 @@ class KeluargaController extends Controller
             return redirect()->route('warga.dashboard')->with('error', 'Data keluarga tidak ditemukan.');
         }
 
-        if ($penduduk->nik !== $keluarga->nikPemegangAkun()) {
+        if ($penduduk->id !== $keluarga->idPemegangAkun()) {
             abort(403, 'Hanya pemegang akun keluarga yang dapat mengubah data anggota.');
         }
 
@@ -319,7 +319,7 @@ class KeluargaController extends Controller
         }
 
         // Hanya pemegang akun keluarga yang boleh melihat detail anggota keluarganya.
-        if ($penduduk->nik !== $keluarga->nikPemegangAkun()) {
+        if ($penduduk->id !== $keluarga->idPemegangAkun()) {
             abort(403, 'Hanya pemegang akun keluarga yang dapat melihat detail anggota.');
         }
 
@@ -349,7 +349,7 @@ class KeluargaController extends Controller
         $keluarga = $penduduk->keluarga;
 
         // Hanya pemegang akun keluarga.
-        if ($penduduk->nik !== $keluarga->nikPemegangAkun()) {
+        if ($penduduk->id !== $keluarga->idPemegangAkun()) {
             if ($request->expectsJson()) {
                 return response()->json([
                     'success' => false,
@@ -361,7 +361,8 @@ class KeluargaController extends Controller
 
         $request->validate([
             'nama_lengkap' => 'required|string|max:255',
-            'nik' => ['required', 'string', 'size:16', Rule::unique('penduduk', 'nik')],
+            // NIK opsional (keamanan data KTP); bila diisi harus 16 digit dan unik.
+            'nik' => ['nullable', 'digits:16', Rule::unique('penduduk', 'nik')],
             'no_wa' => ['nullable', 'string', 'max:20', 'regex:/^[0-9+\-\s]+$/'],
             'status_hubungan_keluarga' => 'required|string',
             'jenis_kelamin' => 'required|in:L,P',
@@ -378,7 +379,7 @@ class KeluargaController extends Controller
             'file_ktp_path' => ['nullable', 'string', 'max:255', new \App\Rules\BerkasSementaraMilikSendiri()],
             'nama_ayah' => 'nullable|string',
             'nama_ibu' => 'nullable|string',
-            'file_kk' => 'required|file|mimes:pdf,jpg,jpeg,png|max:10240',
+            'file_kk' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:10240',
         ]);
 
         if (MutasiWarga::where('keluarga_id', $keluarga->id)
@@ -441,7 +442,7 @@ class KeluargaController extends Controller
         }
 
         // Hanya pemegang akun keluarga.
-        if ($penduduk->nik !== $penduduk->keluarga->nikPemegangAkun()) {
+        if ($penduduk->id !== $penduduk->keluarga->idPemegangAkun()) {
             if ($request->expectsJson()) {
                 return response()->json([
                     'success' => false,
@@ -455,10 +456,10 @@ class KeluargaController extends Controller
 
         $request->validate([
             'pendidikan_terakhir' => 'nullable|string',
-            'pekerjaan' => 'required|string',
-            'status_perkawinan' => 'required|string',
+            'pekerjaan' => 'nullable|string',
+            'status_perkawinan' => 'nullable|string',
             'nama_lengkap' => 'required|string|max:255',
-            'nik' => ['required', 'string', 'size:16', Rule::unique('penduduk', 'nik')->ignore($anggota->id)],
+            'nik' => ['nullable', 'digits:16', Rule::unique('penduduk', 'nik')->ignore($anggota->id)],
             'no_wa' => ['nullable', 'string', 'max:20', 'regex:/^[0-9+\-\s]+$/'],
             'jenis_kelamin' => 'nullable|in:L,P',
             'tempat_lahir' => 'nullable|string|max:100',
@@ -485,20 +486,6 @@ class KeluargaController extends Controller
             }
             return redirect()->route('warga.keluarga.index')
                 ->with('error', 'Masih terdapat pengajuan perubahan anggota yang sedang diproses.');
-        }
-
-        $identityChanged = $request->input('nik') !== $anggota->nik
-            || $request->input('nama_lengkap') !== $anggota->nama_lengkap;
-        if ($identityChanged && ! $request->hasFile('file_kk')) {
-            if ($request->expectsJson()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Dokumen KK wajib diunggah jika NIK atau nama diubah.',
-                    'errors' => ['file_kk' => ['Dokumen KK wajib diunggah jika NIK atau nama diubah.']],
-                ], 422);
-            }
-            return redirect()->back()->withInput()
-                ->withErrors(['file_kk' => 'Dokumen KK wajib diunggah jika NIK atau nama diubah.']);
         }
 
         $berkas = \App\Services\DokumenSementara::untuk(Auth::user());
@@ -550,7 +537,7 @@ class KeluargaController extends Controller
     protected function anggotaTujuan(\App\Models\Keluarga $keluarga): \Illuminate\Support\Collection
     {
         return $keluarga->anggota()
-            ->where('nik', '!=', $keluarga->nikPemegangAkun())
+            ->whereKeyNot($keluarga->idPemegangAkun())
             ->orderBy('nama_lengkap')
             ->get();
     }
@@ -567,7 +554,7 @@ class KeluargaController extends Controller
             return redirect()->route('warga.dashboard')->with('error', 'Data keluarga tidak ditemukan.');
         }
 
-        if ($penduduk->nik !== $keluarga->nikPemegangAkun()) {
+        if ($penduduk->id !== $keluarga->idPemegangAkun()) {
             return redirect()->route('warga.keluarga.index')
                 ->with('error', 'Hanya pemegang akun yang dapat memindahkan akun keluarga.');
         }
@@ -596,24 +583,21 @@ class KeluargaController extends Controller
             return redirect()->route('warga.dashboard')->with('error', 'Data keluarga tidak ditemukan.');
         }
 
-        if ($penduduk->nik !== $keluarga->nikPemegangAkun()) {
+        if ($penduduk->id !== $keluarga->idPemegangAkun()) {
             return redirect()->route('warga.keluarga.index')
                 ->with('error', 'Hanya pemegang akun yang dapat memindahkan akun keluarga.');
         }
 
-        $nikPemegang = $keluarga->nikPemegangAkun();
+        $idPemegang = $keluarga->idPemegangAkun();
 
-        // NIK kandidat tujuan yang valid: anggota keluarga ini, bukan pemegang sekarang.
-        $nikKandidat = $keluarga->anggota()
-            ->where('nik', '!=', $nikPemegang)
-            ->pluck('nik')
-            ->all();
+        // Kandidat tujuan yang valid: anggota keluarga ini, bukan pemegang sekarang.
+        $idKandidat = $this->anggotaTujuan($keluarga)->pluck('id')->all();
 
         $validated = $request->validate([
-            'nik_tujuan' => ['required', 'string', Rule::in($nikKandidat)],
+            'penduduk_tujuan_id' => ['required', 'string', Rule::in($idKandidat)],
         ], [
-            'nik_tujuan.required' => 'Pilih anggota keluarga tujuan pemindahan akun.',
-            'nik_tujuan.in'       => 'Anggota tujuan tidak valid untuk pemindahan akun.',
+            'penduduk_tujuan_id.required' => 'Pilih anggota keluarga tujuan pemindahan akun.',
+            'penduduk_tujuan_id.in'       => 'Anggota tujuan tidak valid untuk pemindahan akun.',
         ]);
 
         // Cegah pengajuan pindah_akun ganda yang masih diproses.
@@ -626,12 +610,12 @@ class KeluargaController extends Controller
         }
 
         $pendudukTujuan = Penduduk::where('keluarga_id', $keluarga->id)
-            ->where('nik', $validated['nik_tujuan'])
+            ->whereKey($validated['penduduk_tujuan_id'])
             ->firstOrFail();
 
         // Nama pemegang akun lama untuk snapshot data lama.
         $pendudukLama = Penduduk::where('keluarga_id', $keluarga->id)
-            ->where('nik', $nikPemegang)
+            ->whereKey($idPemegang)
             ->first();
 
         $mutasiBaru = MutasiWarga::create([
@@ -639,12 +623,13 @@ class KeluargaController extends Controller
             'penduduk_id' => $pendudukTujuan->id,
             'jenis_mutasi' => 'pindah_akun',
             'data_pengajuan' => [
+                'penduduk_tujuan_id' => $pendudukTujuan->id,
                 'nik_tujuan'  => $pendudukTujuan->nik,
                 'nama_tujuan' => $pendudukTujuan->nama_lengkap,
-                'nik_lama'    => $nikPemegang,
+                'nik_lama'    => $pendudukLama?->nik,
             ],
             'data_lama' => [
-                'nik_pemegang_lama'  => $nikPemegang,
+                'nik_pemegang_lama'  => $pendudukLama?->nik,
                 'nama_pemegang_lama' => $pendudukLama?->nama_lengkap,
                 // Peran lain pemegang lama (tetap aktif setelah pemindahan).
                 'peran_lain_pemegang_lama' => array_values(array_filter(

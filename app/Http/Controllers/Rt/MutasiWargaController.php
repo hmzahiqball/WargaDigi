@@ -62,27 +62,29 @@ class MutasiWargaController extends Controller
     {
         $keluarga = $mutasi->keluarga;
         $data = $mutasi->data_pengajuan ?? [];
+        // Pengajuan baru menyimpan penduduk_tujuan_id; pengajuan lama masih memakai nik_tujuan.
+        $idTujuan = $data['penduduk_tujuan_id'] ?? null;
         $nikTujuan = $data['nik_tujuan'] ?? null;
 
-        if (! $keluarga || empty($nikTujuan)) {
+        if (! $keluarga || (empty($idTujuan) && empty($nikTujuan))) {
             return back()->withErrors(['mutasi' => 'Data pengajuan pemindahan akun tidak lengkap.']);
         }
 
         $pendudukTujuan = Penduduk::where('keluarga_id', $keluarga->id)
-            ->where('nik', $nikTujuan)
+            ->when($idTujuan, fn ($q) => $q->whereKey($idTujuan), fn ($q) => $q->where('nik', $nikTujuan))
             ->first();
         if (! $pendudukTujuan) {
             return back()->withErrors(['mutasi' => 'Anggota tujuan tidak ditemukan pada keluarga ini.']);
         }
 
-        $nikLama = $keluarga->nikPemegangAkun();
+        $idLama = $keluarga->idPemegangAkun();
 
-        $hasil = DB::transaction(function () use ($mutasi, $keluarga, $nikTujuan, $nikLama) {
+        $hasil = DB::transaction(function () use ($mutasi, $keluarga, $pendudukTujuan, $idLama) {
             // 1) Cabut akses Warga dari akun pemegang lama (bila ada).
             //    - Akun dengan peran lain (mis. Ketua RT) TETAP Active, hanya
             //      peran Warga yang dicabut agar akses lainnya tidak terkunci.
             //    - Akun yang HANYA Warga dinonaktifkan (tidak dihapus).
-            $userLama = User::where('nik', $nikLama)->first();
+            $userLama = $idLama ? User::where('penduduk_id', $idLama)->first() : null;
             if ($userLama) {
                 $perananLain = array_values(array_filter(
                     $userLama->roleNames(),
@@ -118,16 +120,16 @@ class MutasiWargaController extends Controller
             }
 
             // 2) Pindahkan pemegang akun pada keluarga.
-            $keluarga->update(['nik_pemegang_akun' => $nikTujuan]);
+            $keluarga->update(['pemegang_akun_id' => $pendudukTujuan->id, 'nik_pemegang_akun' => $pendudukTujuan->nik]);
 
             // 3) Siapkan akun tujuan.
-            $userTujuan = User::where('nik', $nikTujuan)->first();
+            $userTujuan = User::where('penduduk_id', $pendudukTujuan->id)->first();
             $butuhAktivasi = ! $userTujuan || $userTujuan->status_akun !== 'Active';
 
             if (! $userTujuan) {
                 // Belum punya akun sama sekali: buat baru + token aktivasi.
                 $userTujuan = new User();
-                $userTujuan->nik = $nikTujuan;
+                $userTujuan->penduduk_id = $pendudukTujuan->id;
                 $userTujuan->role = 'Warga';
                 $userTujuan->rt_id = $keluarga->rt_id;
                 $userTujuan->username = 'warga_' . Str::lower(Str::random(12));

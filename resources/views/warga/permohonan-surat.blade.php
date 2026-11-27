@@ -225,6 +225,10 @@
                             @endforeach
                         </select>
                         @error('pemohon_id')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+                        <div id="pemohonBelumLengkap" class="alert alert-warning small py-2 mt-2 mb-0 d-none" role="status" data-testid="pemohon-belum-lengkap">
+                            <i class="bi bi-exclamation-triangle me-1"></i>Data diri pemohon belum lengkap: <span></span>.
+                            Lengkapi dulu di <a href="{{ route('warga.keluarga.index') }}" class="alert-link">Profil Keluarga</a> sebelum mengajukan surat.
+                        </div>
                     </div>
 
                     {{-- Data Diri Pemohon (readonly, otomatis mengikuti pemohon terpilih) --}}
@@ -237,7 +241,7 @@
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label small fw-bold text-muted">NIK</label>
-                                <input type="text" class="form-control bg-light border" id="pemohonNik" value="{{ $penduduk->nik ?? '-' }}" readonly>
+                                <input type="text" class="form-control bg-light border" id="pemohonNik" value="{{ $penduduk?->nikTampil() ?? '-' }}" readonly>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label small fw-bold text-muted">Tempat Lahir</label>
@@ -644,6 +648,13 @@ document.addEventListener('DOMContentLoaded', function() {
         set('pemohonStatusKawin', data.status_perkawinan);
         set('pemohonAlamat', data.alamat);
         pemohonIdHidden.value = data.id;
+        // Data diri belum lengkap (mis. NIK belum diisi): surat belum bisa diajukan.
+        const kotakKurang = document.getElementById('pemohonBelumLengkap');
+        if (kotakKurang) {
+            const kurang = data.kurang || [];
+            kotakKurang.classList.toggle('d-none', kurang.length === 0);
+            kotakKurang.querySelector('span').textContent = kurang.join(', ');
+        }
         renderDokumen('previewKtpBox', data.ktp_url, 'fileKtp', 'KTP', 'success');
         renderDokumen('previewKkBox', data.kk_url, 'fileKk', 'KK', 'info');
     }

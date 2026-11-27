@@ -40,7 +40,7 @@ class KategoriTransaksiController extends Controller
             $unit = 'RT';
             $rtId = $user->rt_id;
             if (! $rtId) {
-                $penduduk = Penduduk::with('keluarga')->where('nik', $user->nik)->first();
+                $penduduk = $user->penduduk()->with('keluarga')->first();
                 $rtId = $penduduk?->keluarga?->rt_id ?? optional(MasterRt::first())->id;
             }
         } elseif (in_array($role, ['Op Keuangan RW', 'Op. Keuangan RW', 'Bendahara RW'], true)) {

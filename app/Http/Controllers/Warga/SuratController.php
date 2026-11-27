@@ -18,7 +18,7 @@ class SuratController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
-        $penduduk = Penduduk::with('keluarga')->where('nik', $user->nik)->first();
+        $penduduk = $user->penduduk()->with('keluarga')->first();
 
         // Riwayat pengajuan surat milik penduduk ini
         $pengajuan = collect();
@@ -55,10 +55,11 @@ class SuratController extends Controller
                 ->map(fn (Penduduk $a) => [
                     'id' => $a->id,
                     'nama_lengkap' => $a->nama_lengkap,
-                    'nik' => $a->nik,
+                    'nik' => $a->nikTampil(),
                     'tempat_lahir' => $a->tempat_lahir,
                     'tanggal_lahir' => $a->tanggal_lahir ? $a->tanggal_lahir->format('d-m-Y') : '-',
-                    'jenis_kelamin' => $a->jenis_kelamin === 'L' ? 'Laki-laki' : 'Perempuan',
+                    'jenis_kelamin' => match ($a->jenis_kelamin) { 'L' => 'Laki-laki', 'P' => 'Perempuan', default => '-' },
+                    'kurang' => $a->dataBelumLengkap(),
                     'pekerjaan' => $a->pekerjaan ?? '-',
                     'agama' => $a->agama ?? '-',
                     'status_perkawinan' => $a->status_perkawinan ?? '-',
@@ -79,7 +80,7 @@ class SuratController extends Controller
     public function store(Request $request)
     {
         $user = $request->user();
-        $penduduk = Penduduk::with('keluarga')->where('nik', $user->nik)->first();
+        $penduduk = $user->penduduk()->with('keluarga')->first();
 
         if (!$penduduk) {
             return back()->withErrors(['error' => 'Data penduduk tidak ditemukan. Silakan hubungi pengurus RT/RW.']);
@@ -113,6 +114,15 @@ class SuratController extends Controller
                 ])->withInput();
             }
             $pemohon = $kandidat;
+        }
+
+        // Surat pengantar memuat NIK dan data diri: wajib lengkap sebelum mengajukan.
+        $kurang = $pemohon->dataBelumLengkap();
+        if ($kurang !== []) {
+            return back()->withInput()->withErrors([
+                'pemohon_id' => 'Data diri ' . $pemohon->nama_lengkap . ' belum lengkap (' . implode(', ', $kurang)
+                    . '). Lengkapi dulu di menu Profil Keluarga, lalu ajukan surat lagi.',
+            ]);
         }
 
         // Isian tambahan khusus jenis surat: hanya simpan field yang memang
@@ -183,7 +193,7 @@ class SuratController extends Controller
     public function downloadPdf($id, Request $request)
     {
         $user = $request->user();
-        $penduduk = Penduduk::where('nik', $user->nik)->first();
+        $penduduk = $user->penduduk;
 
         if (!$penduduk) {
             abort(403, 'Unauthorized access.');

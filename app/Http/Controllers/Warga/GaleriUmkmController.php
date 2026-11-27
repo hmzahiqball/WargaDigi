@@ -54,8 +54,8 @@ class GaleriUmkmController extends Controller
             ->unique('umkm_usaha_id')
             ->values();
 
-        $pendingUsahaCount = (Auth::check() && Auth::user()->nik)
-            ? UmkmUsaha::where('nik', Auth::user()->nik)->where('status_verifikasi', 'Pending')->count()
+        $pendingUsahaCount = Auth::check()
+            ? UmkmUsaha::where('user_id', Auth::id())->where('status_verifikasi', 'Pending')->count()
             : 0;
 
         return view('warga.umkm.galeri', compact(
@@ -121,17 +121,17 @@ class GaleriUmkmController extends Controller
     public function detailUsaha($id = null, ?Request $request = null)
     {
         $request = $request ?? request();
-        $userNik = Auth::check() ? Auth::user()->nik : null;
+        $userId = Auth::id();
 
         $usaha = null;
         if ($id) {
             $usaha = UmkmUsaha::with(['user.penduduk.keluarga.rt', 'produk', 'kategori_umkm', 'kategori_produk'])
                 ->where('id', $id)
-                ->where(function ($q) use ($userNik) {
+                ->where(function ($q) use ($userId) {
                     $q->where('status_verifikasi', 'Approved')
                       ->where('is_active', true);
-                    if ($userNik) {
-                        $q->orWhere('nik', $userNik);
+                    if ($userId) {
+                        $q->orWhere('user_id', $userId);
                     }
                 })
                 ->first();
@@ -179,24 +179,24 @@ class GaleriUmkmController extends Controller
 
     public function detailProduk($id)
     {
-        $userNik = Auth::check() ? Auth::user()->nik : null;
+        $userId = Auth::id();
 
         $produk = UmkmProduk::with(['usaha.user.penduduk.keluarga.rt', 'usaha.kategori_umkm', 'kategori_produk'])
             ->where('id', $id)
-            ->whereHas('usaha', function ($q) use ($userNik) {
-                $q->where(function ($sq) use ($userNik) {
+            ->whereHas('usaha', function ($q) use ($userId) {
+                $q->where(function ($sq) use ($userId) {
                     $sq->where('status_verifikasi', 'Approved')
                        ->where('is_active', true);
-                    if ($userNik) {
-                        $sq->orWhere('nik', $userNik);
+                    if ($userId) {
+                        $sq->orWhere('user_id', $userId);
                     }
                 });
             })
-            ->where(function ($q) use ($userNik) {
+            ->where(function ($q) use ($userId) {
                 $q->where('status_produk', 'Aktif');
-                if ($userNik) {
-                    $q->orWhereHas('usaha', function ($uq) use ($userNik) {
-                        $uq->where('nik', $userNik);
+                if ($userId) {
+                    $q->orWhereHas('usaha', function ($uq) use ($userId) {
+                        $uq->where('user_id', $userId);
                     });
                 }
             })
@@ -250,11 +250,11 @@ class GaleriUmkmController extends Controller
             $validated['deskripsi'] = strip_tags($validated['deskripsi']);
         }
 
-        $userNik = Auth::user()->nik ?? null;
-        if (!$userNik) {
+        $userId = Auth::id();
+        if (!$userId) {
             return back()->with('error', 'Anda harus login untuk mendaftarkan usaha.');
         }
-        $validated['nik'] = $userNik;
+        $validated['user_id'] = $userId;
         $validated['status_verifikasi'] = 'Pending';
         $validated['is_active'] = false;
 

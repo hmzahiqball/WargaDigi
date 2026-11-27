@@ -42,7 +42,7 @@ class LaporanKeuanganPublicController extends Controller
 
             // Coba ambil dari data Penduduk -> Keluarga jika rt_id di User null
             if (!$wargaRtId) {
-                $penduduk = \App\Models\Penduduk::with('keluarga')->where('nik', $user->nik)->first();
+                $penduduk = $user->penduduk()->with('keluarga')->first();
                 if ($penduduk && $penduduk->keluarga) {
                     $wargaRtId = $penduduk->keluarga->rt_id;
                 }
@@ -94,7 +94,7 @@ class LaporanKeuanganPublicController extends Controller
         if ($role === 'Ketua RT') {
             $rtSaya = $user->rt_id;
             if (! $rtSaya) {
-                $rtSaya = \App\Models\Penduduk::with('keluarga')->where('nik', $user->nik)->first()?->keluarga?->rt_id;
+                $rtSaya = $user->penduduk()->with('keluarga')->first()?->keluarga?->rt_id;
             }
         }
 
@@ -143,7 +143,7 @@ class LaporanKeuanganPublicController extends Controller
      */
     protected function tampilanWarga(Request $request, $user)
     {
-        $penduduk = \App\Models\Penduduk::with('keluarga')->where('nik', $user->nik)->first();
+        $penduduk = $user->penduduk()->with('keluarga')->first();
         $keluarga = $penduduk?->keluarga;
         $rtId = $user->rt_id ?: $keluarga?->rt_id;
 

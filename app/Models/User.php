@@ -41,6 +41,7 @@ class User extends Authenticatable
      */
     protected $fillable = [
         'nik',
+        'penduduk_id',
         'username',
         'nik_verified_at',
         'role',
@@ -84,11 +85,8 @@ class User extends Authenticatable
      */
     public function getNameAttribute()
     {
-        if ($this->activeRole() === 'Warga' && $this->nik) {
-            $penduduk = \App\Models\Penduduk::where('nik', $this->nik)->first();
-            if ($penduduk) {
-                return $penduduk->nama_lengkap;
-            }
+        if ($this->activeRole() === 'Warga' && $this->penduduk) {
+            return $this->penduduk->nama_lengkap;
         }
         return $this->username;
     }
@@ -187,8 +185,8 @@ class User extends Authenticatable
             return $value;
         }
 
-        if ($this->nik && in_array(trim($this->activeRole() ?? ''), ['Ketua RT', 'Op Keuangan RT', 'Op. Keuangan RT', 'Bendahara RT', 'Op Konten RT', 'Op. Konten RT', 'Warga'], true)) {
-            $penduduk = \App\Models\Penduduk::where('nik', $this->nik)->first();
+        if ($this->penduduk_id && in_array(trim($this->activeRole() ?? ''), ['Ketua RT', 'Op Keuangan RT', 'Op. Keuangan RT', 'Bendahara RT', 'Op Konten RT', 'Op. Konten RT', 'Warga'], true)) {
+            $penduduk = $this->penduduk;
             if ($penduduk && $penduduk->keluarga_id) {
                 $keluarga = \App\Models\Keluarga::find($penduduk->keluarga_id);
                 if ($keluarga && $keluarga->rt_id) {
@@ -220,14 +218,18 @@ class User extends Authenticatable
         ];
     }
 
+    /**
+     * Data penduduk milik akun. Penghubungnya penduduk_id, bukan NIK: NIK boleh kosong,
+     * dan mencari dengan NIK kosong akan mencocokkan penduduk lain yang NIK-nya juga kosong.
+     */
     public function penduduk()
     {
-        return $this->hasOne(Penduduk::class, 'nik', 'nik');
+        return $this->belongsTo(Penduduk::class, 'penduduk_id');
     }
 
     public function umkmUsaha()
     {
-        return $this->hasMany(UmkmUsaha::class, 'nik', 'nik');
+        return $this->hasMany(UmkmUsaha::class, 'user_id');
     }
 
     public function rt()
@@ -247,6 +249,17 @@ class User extends Authenticatable
      */
     protected static function booted(): void
     {
+        // Penghubung akun-penduduk: penduduk_id. Kode/seeder lama yang hanya mengisi NIK tetap
+        // tertaut lewat NIK yang terisi; kolom nik akun mengikuti NIK penduduknya (boleh kosong).
+        static::saving(function (User $user): void {
+            if (! $user->penduduk_id && filled($user->nik)) {
+                $user->penduduk_id = Penduduk::where('nik', $user->nik)->value('id');
+            }
+            if ($user->penduduk_id && $user->isDirty('penduduk_id')) {
+                $user->nik = Penduduk::whereKey($user->penduduk_id)->value('nik') ?: null;
+            }
+        });
+
         static::saved(function (User $user): void {
             if (! class_exists(\Spatie\Permission\Models\Role::class)) {
                 return;

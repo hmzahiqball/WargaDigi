@@ -20,7 +20,7 @@
             </div>
             <div class="col-md-7">
                 <div class="row g-2">
-                    <div class="col-md-6"><label class="form-label small">NIK *</label><input type="text" maxlength="16" class="form-control form-control-sm admin-input" data-name="nik" required></div>
+                    <div class="col-md-6"><label class="form-label small">NIK <span class="text-muted">(opsional)</span></label><input type="text" inputmode="numeric" pattern="[0-9]{16}" maxlength="16" class="form-control form-control-sm admin-input" data-name="nik" title="16 digit angka" autocomplete="off"></div>
                     <div class="col-md-6"><label class="form-label small">Nama Lengkap *</label><input type="text" class="form-control form-control-sm admin-input" data-name="nama_lengkap" required></div>
                     <div class="col-md-6">
                         <label class="form-label small">Nomor WA <span class="label-wa-wajib text-danger" style="display:none;">*</span></label>

@@ -41,8 +41,8 @@ class SetoranRtController extends Controller
     {
         $user = Auth::user();
         $rtId = $user->rt_id;
-        if (! $rtId && $user->nik) {
-            $rtId = Penduduk::with('keluarga')->where('nik', $user->nik)->first()?->keluarga?->rt_id;
+        if (! $rtId && $user->penduduk_id) {
+            $rtId = $user->penduduk()->with('keluarga')->first()?->keluarga?->rt_id;
         }
 
         return $rtId;

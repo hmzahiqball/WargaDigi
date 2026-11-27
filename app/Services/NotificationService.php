@@ -99,6 +99,12 @@ class NotificationService
         return \App\Models\User::where('nik', $nik)->first();
     }
 
+    /** User pemilik data penduduk (penghubung penduduk_id; aman untuk penduduk tanpa NIK). */
+    public static function userDariPenduduk(?\App\Models\Penduduk $penduduk): ?\App\Models\User
+    {
+        return $penduduk ? \App\Models\User::where('penduduk_id', $penduduk->getKey())->first() : null;
+    }
+
     /** User berdasarkan id (mis. operator_id pembuat konten). */
     public static function userDariId(?string $id): ?\App\Models\User
     {
@@ -198,9 +204,9 @@ class NotificationService
     /** Warga yang tinggal di RT tertentu (untuk konten tingkat RT). */
     public static function wargaDiRt(string $rtId): \Illuminate\Support\Collection
     {
-        $niks = \App\Models\Penduduk::whereHas('keluarga', fn ($q) => $q->where('rt_id', $rtId))->pluck('nik')->all();
+        $idPenduduk = \App\Models\Penduduk::whereHas('keluarga', fn ($q) => $q->where('rt_id', $rtId))->pluck('id')->all();
 
-        return static::semuaWarga()->filter(fn ($u) => in_array($u->nik, $niks, true) || (string) $u->getRawOriginal('rt_id') === $rtId)->values();
+        return static::semuaWarga()->filter(fn ($u) => ($u->penduduk_id && in_array($u->penduduk_id, $idPenduduk, true)) || (string) $u->getRawOriginal('rt_id') === $rtId)->values();
     }
 
     /**
@@ -220,7 +226,7 @@ class NotificationService
     /** Ambil user pemohon dari sebuah pengajuan surat. */
     public static function pemohonSurat(\App\Models\PengajuanSurat $surat): ?\App\Models\User
     {
-        return static::userDariNik($surat->penduduk?->nik);
+        return static::userDariPenduduk($surat->penduduk);
     }
 
     /** rt_id pemohon dari pengajuan surat (lewat keluarga). */
@@ -311,10 +317,9 @@ class NotificationService
     /** User pengaju mutasi (kepala keluarga pemilik keluarga). */
     public static function pengajuMutasi(\App\Models\MutasiWarga $mutasi): ?\App\Models\User
     {
-        $mutasi->loadMissing('keluarga.kepalaKeluarga');
-        $nik = $mutasi->keluarga?->kepalaKeluarga?->nik ?? $mutasi->keluarga?->nik_kepala_keluarga;
+        $mutasi->loadMissing('keluarga');
 
-        return static::userDariNik($nik);
+        return $mutasi->keluarga?->akunPemegang();
     }
 
     /** Mutasi menunggu persetujuan RT → Ketua RT di RT keluarga. */
@@ -389,7 +394,7 @@ class NotificationService
         if (! empty($alasan)) {
             $pesan .= ' Alasan: ' . $alasan;
         }
-        static::kirimKeUser(static::userDariNik($keluarga->kepalaKeluarga?->nik), [
+        static::kirimKeUser(static::userDariPenduduk($keluarga->kepalaKeluarga), [
             'type'     => 'danger',
             'icon'     => 'bi-x-circle-fill',
             'judul'    => 'Pembayaran Ditolak',
@@ -645,11 +650,7 @@ class NotificationService
                 if (in_array($kel->id, $sudah, true)) {
                     continue;
                 }
-                $nik = $kel->nik_kepala_keluarga ?? optional($kel->kepalaKeluarga)->nik;
-                if (! $nik) {
-                    continue;
-                }
-                $user = \App\Models\User::where('nik', $nik)->first();
+                $user = $kel->akunPemegang();
                 if (! $user) {
                     continue;
                 }
@@ -694,12 +695,7 @@ class NotificationService
                 ->where('status', 'Unpaid')->get();
 
             foreach ($belum as $p) {
-                $nik = optional(optional($p->keluarga)->kepalaKeluarga)->nik
-                    ?? optional($p->keluarga)->nik_kepala_keluarga;
-                if (! $nik) {
-                    continue;
-                }
-                $user = \App\Models\User::where('nik', $nik)->first();
+                $user = $p->keluarga?->akunPemegang();
                 if (! $user) {
                     continue;
                 }

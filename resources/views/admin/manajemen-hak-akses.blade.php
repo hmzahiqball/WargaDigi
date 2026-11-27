@@ -311,10 +311,12 @@
                     <div class="row g-2">
                         @foreach($roles as $role)
                             @php
-                                $butuhNik = ($role === 'Warga' || in_array($role, ['Ketua RT', 'Ketua RW'], true));
-                                $disabled = ($butuhNik && empty($user->nik) && ! in_array($role, $assigned, true));
+                                // Warga butuh tautan data penduduk; Ketua RT/RW butuh NIK (Kepengurusan ditautkan lewat NIK).
+                                $butuhTautan = ($role === 'Warga' && empty($user->penduduk_id))
+                                    || (in_array($role, ['Ketua RT', 'Ketua RW'], true) && empty($user->nik));
+                                $disabled = ($butuhTautan && ! in_array($role, $assigned, true));
                                 $keterangan = '';
-                                if ($role === 'Warga' && empty($user->nik)) { $keterangan = ' (butuh NIK)'; }
+                                if ($role === 'Warga' && empty($user->penduduk_id)) { $keterangan = ' (butuh data penduduk)'; }
                                 elseif (in_array($role, ['Ketua RT', 'Ketua RW'], true)) { $keterangan = ' (pejabat aktif)'; }
                             @endphp
                             <div class="col-md-6">

@@ -46,17 +46,17 @@ class UmkmController extends Controller
 
     public function detailUsaha(Request $request, $id = null)
     {
-        $userNik = auth()->check() ? auth()->user()->nik : null;
+        $userId = auth()->id();
 
         $usahaQuery = UmkmUsaha::with(['user.penduduk.keluarga.rt', 'produk.kategori_produk', 'kategori_umkm', 'kategori_produk']);
 
         if ($id) {
             $usaha = (clone $usahaQuery)->where('id', $id)
-                ->where(function ($q) use ($userNik) {
+                ->where(function ($q) use ($userId) {
                     $q->where('status_verifikasi', 'Approved')
                       ->where('is_active', true);
-                    if ($userNik) {
-                        $q->orWhere('nik', $userNik);
+                    if ($userId) {
+                        $q->orWhere('user_id', $userId);
                     }
                 })
                 ->first();
@@ -74,7 +74,7 @@ class UmkmController extends Controller
         $query = UmkmProduk::with(['usaha.kategori_produk', 'usaha.kategori_umkm', 'kategori_produk'])
             ->where('umkm_usaha_id', $usaha->id);
 
-        if (!$userNik || $usaha->nik !== $userNik) {
+        if (!$userId || $usaha->user_id !== $userId) {
             $query->where('status_produk', 'Aktif');
         }
 
@@ -116,24 +116,24 @@ class UmkmController extends Controller
 
     public function detailProduk($id)
     {
-        $userNik = auth()->check() ? auth()->user()->nik : null;
+        $userId = auth()->id();
 
         $produk = UmkmProduk::with(['usaha.user.penduduk.keluarga.rt', 'usaha.kategori_umkm', 'kategori_produk'])
             ->where('id', $id)
-            ->whereHas('usaha', function ($q) use ($userNik) {
-                $q->where(function ($sq) use ($userNik) {
+            ->whereHas('usaha', function ($q) use ($userId) {
+                $q->where(function ($sq) use ($userId) {
                     $sq->where('status_verifikasi', 'Approved')
                        ->where('is_active', true);
-                    if ($userNik) {
-                        $sq->orWhere('nik', $userNik);
+                    if ($userId) {
+                        $sq->orWhere('user_id', $userId);
                     }
                 });
             })
-            ->where(function ($q) use ($userNik) {
+            ->where(function ($q) use ($userId) {
                 $q->where('status_produk', 'Aktif');
-                if ($userNik) {
-                    $q->orWhereHas('usaha', function ($uq) use ($userNik) {
-                        $uq->where('nik', $userNik);
+                if ($userId) {
+                    $q->orWhereHas('usaha', function ($uq) use ($userId) {
+                        $uq->where('user_id', $userId);
                     });
                 }
             })

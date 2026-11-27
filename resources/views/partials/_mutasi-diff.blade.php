@@ -4,7 +4,7 @@
     $dataLama = $mutasi->data_lama ?? [];
 
     // Key teknis yang tidak perlu ditampilkan.
-    $hiddenKeys = ['_token', '_method', 'file_kk', 'file_ktp_path', 'nik_lama', 'nik_tujuan'];
+    $hiddenKeys = ['_token', '_method', 'file_kk', 'file_ktp_path', 'nik_lama', 'nik_tujuan', 'penduduk_tujuan_id'];
 
     // Label ramah untuk key yang umum.
     $labelField = function ($key) {

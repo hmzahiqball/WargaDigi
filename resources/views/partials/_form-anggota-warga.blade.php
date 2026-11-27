@@ -64,11 +64,11 @@
             <div class="preview-ktp mt-2"></div>
 
             <div class="mt-3">
-                <label class="form-label small fw-semibold">Unggah Scan Kartu Keluarga (KK)@if($requireKk) <span class="text-danger">*</span>@endif</label>
-                <input type="file" name="file_kk" class="form-control form-control-sm admin-input" accept=".jpg,.jpeg,.png,.pdf" @if($requireKk) required @endif>
-                <small class="text-danger d-block mt-1" style="font-size:0.72rem;">
-                    <i class="bi bi-exclamation-triangle"></i>
-                    @if($requireKk) Wajib saat menambah anggota. @else Wajib jika mengubah NIK/Nama. @endif
+                <label class="form-label small fw-semibold">Unggah Scan Kartu Keluarga (KK) <span class="text-muted fw-normal">(opsional)</span></label>
+                <input type="file" name="file_kk" class="form-control form-control-sm admin-input" accept=".jpg,.jpeg,.png,.pdf">
+                <small class="text-muted d-block mt-1" style="font-size:0.72rem;">
+                    <i class="bi bi-info-circle"></i>
+                    Tidak wajib. Bila diunggah, membantu RT memeriksa perubahan data.
                 </small>
             </div>
         </div>
@@ -76,7 +76,7 @@
         {{-- Field data penduduk --}}
         <div class="col-md-7">
             <div class="row g-2">
-                <div class="col-md-6"><label class="form-label small">NIK *</label><input type="text" maxlength="16" minlength="16" class="form-control form-control-sm admin-input" name="nik" value="{{ $val('nik') }}" required></div>
+                <div class="col-md-6"><label class="form-label small">NIK <span class="text-muted">(opsional)</span></label><input type="text" inputmode="numeric" pattern="[0-9]{16}" maxlength="16" minlength="16" class="form-control form-control-sm admin-input" name="nik" value="{{ $val('nik') }}" title="16 digit angka" autocomplete="off"></div>
                 <div class="col-md-6"><label class="form-label small">Nama Lengkap *</label><input type="text" class="form-control form-control-sm admin-input" name="nama_lengkap" value="{{ $val('nama_lengkap') }}" required></div>
                 <div class="col-md-6">
                     <label class="form-label small">Nomor WA</label>

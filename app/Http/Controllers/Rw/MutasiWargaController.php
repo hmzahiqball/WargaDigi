@@ -29,24 +29,25 @@ class MutasiWargaController extends Controller
         $data = $mutasi->data_pengajuan;
 
         if ($mutasi->jenis_mutasi == 'tambah') {
-            if (Penduduk::where('nik', $data['nik'] ?? null)->exists()) {
+            // NIK boleh kosong; hanya NIK yang diisi yang diperiksa keunikannya.
+            if (filled($data['nik'] ?? null) && Penduduk::where('nik', $data['nik'])->exists()) {
                 return back()->withErrors(['nik' => 'NIK sudah terdaftar pada data penduduk.']);
             }
 
             Penduduk::create([
                 'keluarga_id' => $mutasi->keluarga_id,
                 'nama_lengkap' => $data['nama_lengkap'],
-                'nik' => $data['nik'],
+                'nik' => $data['nik'] ?? null,
                 'no_wa' => $data['no_wa'] ?? null,
                 'status_hubungan_keluarga' => $data['status_hubungan_keluarga'],
-                'jenis_kelamin' => $data['jenis_kelamin'],
-                'tempat_lahir' => $data['tempat_lahir'],
-                'tanggal_lahir' => $data['tanggal_lahir'],
-                'agama' => $data['agama'],
-                'pendidikan_terakhir' => $data['pendidikan_terakhir'],
-                'pekerjaan' => $data['pekerjaan'],
-                'status_perkawinan' => $data['status_perkawinan'],
-                'kewarganegaraan' => $data['kewarganegaraan'],
+                'jenis_kelamin' => $data['jenis_kelamin'] ?? null,
+                'tempat_lahir' => $data['tempat_lahir'] ?? null,
+                'tanggal_lahir' => $data['tanggal_lahir'] ?? null,
+                'agama' => $data['agama'] ?? null,
+                'pendidikan_terakhir' => $data['pendidikan_terakhir'] ?? null,
+                'pekerjaan' => $data['pekerjaan'] ?? null,
+                'status_perkawinan' => $data['status_perkawinan'] ?? null,
+                'kewarganegaraan' => $data['kewarganegaraan'] ?? 'WNI',
                 'alamat' => $data['alamat'] ?? null,
                 'alamat_domisili' => $data['alamat_domisili'] ?? null,
                 'status_warga' => in_array($data['status_warga'] ?? null, ['tetap', 'tidak_tetap'], true) ? $data['status_warga'] : 'tidak_tetap',
@@ -57,7 +58,7 @@ class MutasiWargaController extends Controller
             ]);
         } else if ($mutasi->jenis_mutasi == 'edit') {
             $penduduk = Penduduk::findOrFail($mutasi->penduduk_id);
-            if (isset($data['nik']) && Penduduk::where('nik', $data['nik'])->where('id', '!=', $penduduk->id)->exists()) {
+            if (filled($data['nik'] ?? null) && Penduduk::where('nik', $data['nik'])->where('id', '!=', $penduduk->id)->exists()) {
                 return back()->withErrors(['nik' => 'NIK sudah terdaftar pada data penduduk lain.']);
             }
             $updateData = [];

@@ -38,8 +38,8 @@
             }
 
             // Pelengkap khusus Warga: tagihan belum lunas (status realtime, bukan event).
-            if ($userRole === 'Warga' && Auth::user()->nik) {
-                $pendudukWarga = \App\Models\Penduduk::with('keluarga')->where('nik', Auth::user()->nik)->first();
+            if ($userRole === 'Warga' && Auth::user()->penduduk_id) {
+                $pendudukWarga = Auth::user()->penduduk()->with('keluarga')->first();
                 if ($pendudukWarga && $pendudukWarga->keluarga) {
                     $unpaidPembayaran = \App\Models\PembayaranTagihan::with('tagihan')
                         ->where('keluarga_id', $pendudukWarga->keluarga->id)

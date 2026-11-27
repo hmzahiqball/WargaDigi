@@ -121,8 +121,8 @@
                     <tbody>
                         @forelse($keluarga->anggota as $a)
                         <tr>
-                            <td class="py-3"><div class="fw-semibold text-dark">{{ $a->nama_lengkap }}</div></td>
-                            <td class="py-3"><span style="font-family: monospace;">{{ $a->nik }}</span></td>
+                            <td class="py-3"><div class="fw-semibold text-dark">{{ $a->nama_lengkap }}@unless($a->isDataLengkap())<span class="badge rounded-pill text-bg-warning ms-1" title="Belum diisi: {{ implode(', ', $a->dataBelumLengkap()) }}" data-testid="badge-data-belum-lengkap">Data belum lengkap</span>@endunless</div></td>
+                            <td class="py-3">@if($a->nik)<span style="font-family: monospace;">{{ $a->nik }}</span>@else<span class="text-muted small">Belum diisi</span>@endif</td>
                             <td class="py-3">{{ $a->jenis_kelamin === 'L' ? 'Laki-laki' : ($a->jenis_kelamin === 'P' ? 'Perempuan' : '-') }}</td>
                             <td class="py-3">{{ $a->status_hubungan_keluarga }}</td>
                             <td class="py-3 text-end">

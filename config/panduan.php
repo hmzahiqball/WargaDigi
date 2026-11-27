@@ -16,6 +16,9 @@ return [
     // Hasil impor yang dimuat ke database.
     'sumber' => database_path('data/panduan/panduan.json'),
 
+    // Topik tambahan (fitur yang belum tertulis di Manual Book), ikut dimasukkan saat impor.
+    'tambahan' => database_path('data/panduan/tambahan.php'),
+
     // Folder gambar panduan (publik; screenshot memakai data demo fiktif).
     'folder_gambar' => public_path('panduan'),
     'url_gambar' => 'panduan',

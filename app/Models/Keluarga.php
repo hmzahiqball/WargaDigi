@@ -38,6 +38,7 @@ class Keluarga extends Model
         'no_kk',
         'nik_kepala_keluarga',
         'nik_pemegang_akun',
+        'pemegang_akun_id',
         'alamat',
         'alamat_domisili',
         'rw',
@@ -67,9 +68,10 @@ class Keluarga extends Model
         return $this->hasMany(Penduduk::class, 'keluarga_id');
     }
 
+    /** Kepala keluarga = anggota berhubungan "Kepala Keluarga" (tidak bergantung pada NIK). */
     public function kepalaKeluarga()
     {
-        return $this->hasOne(Penduduk::class, 'nik', 'nik_kepala_keluarga');
+        return $this->hasOne(Penduduk::class, 'keluarga_id')->where('status_hubungan_keluarga', 'Kepala Keluarga');
     }
 
     /**
@@ -119,10 +121,29 @@ class Keluarga extends Model
     }
 
     /**
+     * ID penduduk pemegang akun login keluarga; fallback ke kepala keluarga bila belum di-set.
+     * Dipakai untuk pemeriksaan hak (bukan NIK, karena NIK boleh kosong).
+     */
+    public function idPemegangAkun(): ?string
+    {
+        return $this->pemegang_akun_id ?: $this->kepalaKeluarga?->id;
+    }
+
+    /** Akun login keluarga: akun milik pemegang akun, atau akun anggota lain bila belum di-set. */
+    public function akunPemegang(): ?User
+    {
+        $idPemegang = $this->idPemegangAkun();
+        $akun = $idPemegang ? User::where('penduduk_id', $idPemegang)->first() : null;
+
+        return $akun ?? User::whereIn('penduduk_id', $this->anggota()->select('id'))
+            ->orderByRaw("CASE WHEN role = 'Warga' THEN 0 ELSE 1 END")->first();
+    }
+
+    /**
      * Penduduk pemegang akun (relasi).
      */
     public function pemegangAkun()
     {
-        return $this->hasOne(Penduduk::class, 'nik', 'nik_pemegang_akun');
+        return $this->belongsTo(Penduduk::class, 'pemegang_akun_id');
     }
 }

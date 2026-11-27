@@ -28,6 +28,8 @@ class PanduanImportir
         $folderGambar ??= config('panduan.folder_gambar');
         $urlGambar = trim(config('panduan.url_gambar', 'panduan'), '/');
         $petaBuku = config('panduan.buku', []);
+        $fileTambahan = config('panduan.tambahan');
+        $tambahan = $fileTambahan && is_file($fileTambahan) ? (array) require $fileTambahan : [];
 
         $berkas = [];
         foreach (File::glob(rtrim($folder, '\\/') . DIRECTORY_SEPARATOR . '*.docx') as $path) {
@@ -85,6 +87,12 @@ class PanduanImportir
                     $statistik['sisa_nama'][] = "{$kode} {$lengkap['nomor']} {$lengkap['judul']}: {$m[0]}";
                 }
                 $semua[] = $lengkap;
+                $jumlah++;
+            }
+            // Topik tambahan untuk fitur yang belum tertulis di Manual Book (lihat config panduan.tambahan).
+            foreach ($tambahan[$kode] ?? [] as $t) {
+                $t += ['bab_nomor' => null, 'nomor' => null, 'jenis' => 'topik', 'kata_kunci' => []];
+                $semua[] = $this->lengkapi($t, $peran, $kode, ++$urutan, $slugTerpakai);
                 $jumlah++;
             }
             $statistik['buku'][$kode . ' ' . $peran] = $jumlah;

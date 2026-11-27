@@ -168,6 +168,16 @@ class PenyesuaianTeksPanduan
         '/\b(kas|Keuangan|Dasbor|Berita|Agenda|Pengumuman|Pengumuman Baru|Iuran Lainnya|Buku kas|Laporan Keuangan|Rekening|Detail Setoran|filter|asal) RT 0\d\b/u' => '$1 RT',
         '/(berita|konten) dari(?:\s|<\/?strong>)+RT 0\d\b(<\/strong>)?/u' => '$1 dari RT',
 
+        // ---- Aturan terbaru: NIK dan upload KK/KTP tidak wajib (Manual Book masih menyebut wajib).
+        '/Isian bertanda bintang wajib:(?:\s|<\/?strong>)+NIK(?:<\/strong>)?\s*\(16 digit\),\s*/u' => 'NIK boleh dikosongkan. Isian bertanda bintang wajib: ',
+        '/Lengkapi kolom bertanda(?:\s|<\/?strong>)+\*(?:<\/strong>)?:(?:\s|<\/?strong>)+NIK(?:<\/strong>)?,\s*/u' => 'NIK boleh dikosongkan. Lengkapi kolom bertanda <strong>*</strong>: ',
+        '/Unggah scan KK \(wajib\)\./u' => 'Unggah scan KK (opsional).',
+        '/NIK harus tepat 16 digit dan belum terdaftar di penduduk lain\./u' => 'NIK boleh dikosongkan. Bila diisi, NIK harus tepat 16 digit dan belum terdaftar di penduduk lain.',
+        '/<li>(?:<strong>)?Kolom KK kosong\.(?:<\/strong>)?\s*Scan KK wajib saat menambah anggota\.<\/li>/u' => '',
+        '/<li>(?:<strong>)?“Dokumen KK wajib diunggah jika NIK atau nama diubah\.”(?:<\/strong>)?[^<]*<\/li>/u' => '',
+        '/Bila Anda mengubah(?:\s|<\/?strong>)+NIK(?:\s|<\/?strong>)+atau(?:\s|<\/?strong>)+Nama Lengkap(?:<\/strong>)?,\s*unggah juga scan KK pada(?:\s|<\/?strong>)+Unggah Scan Kartu Keluarga \(KK\)(?:<\/strong>)?;\s*untuk perubahan lain, KK tidak wajib\./u'
+            => 'Unggah scan KK tidak wajib. Bila Anda mengubah <strong>NIK</strong> atau <strong>Nama Lengkap</strong>, scan KK membantu RT memeriksa perubahan.',
+
         // ---- Contoh isian: tandai sebagai contoh.
         '/Ketik:\s+(?=(?:<strong>)?(Rencana Pemasangan|Kerja Bakti Membersihkan|Pembukaan rekening))/u' => 'Ketik judul atau isian, misalnya ',
         '/Ketik judul(?:\s|<\/?strong>)+(?=(?:<strong>)?(Rapat Pengurus|Senam Pagi))/u' => 'Ketik judul, misalnya ',

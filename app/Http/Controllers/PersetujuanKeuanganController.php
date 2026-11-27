@@ -22,7 +22,7 @@ class PersetujuanKeuanganController extends Controller
             $rtId = $user->rt_id;
             if (!$rtId) {
                 // Fallback: cari rt_id dari relasi Penduduk -> Keluarga jika belum terisi di users
-                $penduduk = \App\Models\Penduduk::with('keluarga')->where('nik', $user->nik)->first();
+                $penduduk = $user->penduduk()->with('keluarga')->first();
                 if ($penduduk && $penduduk->keluarga) {
                     $rtId = $penduduk->keluarga->rt_id;
                 }

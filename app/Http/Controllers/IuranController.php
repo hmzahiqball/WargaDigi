@@ -27,8 +27,8 @@ class IuranController extends Controller
     {
         $user = Auth::user();
         $rtId = $user->rt_id;
-        if (! $rtId && $user->nik) {
-            $penduduk = Penduduk::with('keluarga')->where('nik', $user->nik)->first();
+        if (! $rtId && $user->penduduk_id) {
+            $penduduk = $user->penduduk()->with('keluarga')->first();
             $rtId = $penduduk?->keluarga?->rt_id;
         }
 

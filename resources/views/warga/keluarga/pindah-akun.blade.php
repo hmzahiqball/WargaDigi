@@ -57,16 +57,16 @@
                 <form method="POST" action="{{ route('warga.keluarga.pindah-akun.store') }}">
                     @csrf
                     <div class="mb-3">
-                        <label for="nik_tujuan" class="form-label small fw-semibold">Pilih Anggota Keluarga Tujuan</label>
-                        <select name="nik_tujuan" id="nik_tujuan" class="form-select @error('nik_tujuan') is-invalid @enderror" required>
+                        <label for="penduduk_tujuan_id" class="form-label small fw-semibold">Pilih Anggota Keluarga Tujuan</label>
+                        <select name="penduduk_tujuan_id" id="penduduk_tujuan_id" class="form-select @error('penduduk_tujuan_id') is-invalid @enderror" required>
                             <option value="">-- Pilih Anggota --</option>
                             @foreach($anggotaLain as $anggota)
-                                <option value="{{ $anggota->nik }}" @selected(old('nik_tujuan') === $anggota->nik)>
+                                <option value="{{ $anggota->id }}" @selected(old('penduduk_tujuan_id') === $anggota->id)>
                                     {{ $anggota->nama_lengkap }} ({{ $anggota->status_hubungan_keluarga }})
                                 </option>
                             @endforeach
                         </select>
-                        @error('nik_tujuan')
+                        @error('penduduk_tujuan_id')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
                     </div>

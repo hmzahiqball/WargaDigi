@@ -256,6 +256,20 @@ class PusatBantuanTest extends TestCase
         $this->assertStringContainsString('Buka menu.', $html);
     }
 
+    public function test_teks_manual_book_mengikuti_aturan_nik_dan_kk_opsional(): void
+    {
+        $html = app(\App\Services\Panduan\PenyesuaianTeksPanduan::class)->html(
+            '<ol class="pb-langkah"><li><strong>Unggah scan KK (wajib).</strong> Pilih berkas.</li>'
+            . '<li>Isian bertanda bintang wajib: <strong>NIK</strong> (16 digit), <strong>Nama Lengkap</strong>.</li>'
+            . '<li><strong>Kolom KK kosong.</strong> Scan KK wajib saat menambah anggota.</li></ol>'
+        );
+
+        $this->assertStringContainsString('Unggah scan KK (opsional).', $html);
+        $this->assertStringContainsString('NIK boleh dikosongkan. Isian bertanda bintang wajib: ', $html);
+        $this->assertStringNotContainsString('Scan KK wajib', $html);
+        $this->assertStringNotContainsString('(wajib)', $html);
+    }
+
     public function test_nama_peran_lama_dinormalisasi(): void
     {
         $repo = app(PanduanRepository::class);

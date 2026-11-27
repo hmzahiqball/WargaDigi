@@ -46,6 +46,11 @@
             <i class="bi bi-file-earmark-excel me-1"></i> Export
         </button>
         @if($k_['routeTambah'])
+            @if($k_['routeTambah'] === 'rt.keluarga.create')
+                <a href="{{ route('rt.keluarga.impor') }}" class="btn btn-outline-success" style="border-radius: 0.5rem;" data-testid="btn-impor-kk">
+                    <i class="bi bi-file-earmark-arrow-up me-1"></i> Import KK (Excel)
+                </a>
+            @endif
             <a href="{{ route($k_['routeTambah']) }}" class="btn btn-success" style="border-radius: 0.5rem;" data-testid="btn-tambah-keluarga">
                 <i class="bi bi-plus-lg me-1"></i> Tambah Keluarga
             </a>
@@ -178,7 +183,7 @@
                             @forelse($penduduk as $p)
                             <tr>
                                 <td class="py-3"><div class="fw-semibold text-dark">{{ $p->nama_lengkap }}</div></td>
-                                <td class="py-3"><span style="font-family: monospace;">{{ $p->nik }}</span></td>
+                                <td class="py-3">@if($p->nik)<span style="font-family: monospace;">{{ $p->nik }}</span>@else<span class="text-muted small">Belum diisi</span>@endif</td>
                                 <td class="py-3">{{ $p->jenis_kelamin }}</td>
                                 <td class="py-3">{{ $p->status_hubungan_keluarga }}</td>
                                 <td class="py-3">{{ $p->keluarga?->no_kk ?? '-' }}</td>

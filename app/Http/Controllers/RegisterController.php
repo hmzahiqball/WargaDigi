@@ -29,7 +29,7 @@ class RegisterController extends Controller
             ]);
         }
 
-        $penduduk = Penduduk::where('nik', $user->nik)->first();
+        $penduduk = $user->penduduk;
 
         return view('auth.aktivasi-token', [
             'token'    => $token,
@@ -72,7 +72,7 @@ class RegisterController extends Controller
                 'activation_token_created_at' => null,
             ])->save();
 
-            $penduduk = Penduduk::with('keluarga')->where('nik', $user->nik)->first();
+            $penduduk = $user->penduduk()->with('keluarga')->first();
             if ($penduduk?->keluarga) {
                 $penduduk->keluarga->update(['status_aktivasi' => 'Active']);
             }

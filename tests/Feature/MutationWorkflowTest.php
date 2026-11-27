@@ -127,7 +127,7 @@ class MutationWorkflowTest extends TestCase
         ]);
     }
 
-    public function test_editing_identity_requires_a_kk_document(): void
+    public function test_editing_identity_without_kk_document_is_allowed(): void
     {
         $rt = MasterRt::create(['kode_rt' => '005', 'nama_rt' => 'RT 005']);
         $family = $this->createFamily($rt, '3217010101010005', 'Nama Lama');
@@ -148,10 +148,10 @@ class MutationWorkflowTest extends TestCase
                 'nama_lengkap' => 'Nama Baru',
                 'nik' => '3217010101010005',
             ])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('file_kk');
-
-        $this->assertDatabaseCount('mutasi_warga', 0);
+            ->assertOk()
+            ->assertJsonPath('success', true);
+        // Upload KK kini opsional: pengajuan tetap dibuat tanpa berkas bukti.
+        $this->assertDatabaseHas('mutasi_warga', ['jenis_mutasi' => 'edit', 'file_bukti' => null]);
     }
 
     public function test_duplicate_active_edit_mutation_is_rejected(): void

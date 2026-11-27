@@ -22,14 +22,14 @@ class KelolaUmkmController extends Controller
         $kategori = $request->get('kategori');
         $status = $request->get('status');
 
-        $userNik = Auth::user()->nik ?? null;
+        $userId = Auth::id();
         $selectedUsahaId = $request->get('usaha_id') ?? session('selected_umkm_usaha_id');
 
         $daftarUsaha = collect();
-        if ($userNik) {
+        if ($userId) {
             // Usaha ditolak ikut ditampilkan agar pemilik dapat memperbaiki dan mengajukan ulang.
             $daftarUsaha = UmkmUsaha::with(['kategori_umkm', 'user.penduduk.keluarga.rt'])
-                ->where('nik', $userNik)
+                ->where('user_id', $userId)
                 ->get();
         }
 
@@ -115,8 +115,8 @@ class KelolaUmkmController extends Controller
     {
         $usaha = UmkmUsaha::findOrFail($id);
 
-        $userNik = Auth::user()->nik ?? null;
-        if (!$userNik || $usaha->nik !== $userNik) {
+        $userId = Auth::id();
+        if (!$userId || $usaha->user_id !== $userId) {
             abort(403, 'Anda tidak memiliki hak akses untuk mengubah data profil usaha ini.');
         }
 
@@ -133,8 +133,8 @@ class KelolaUmkmController extends Controller
     public function ajukanUlangUsaha(Request $request, $id)
     {
         $usaha = UmkmUsaha::findOrFail($id);
-        $userNik = Auth::user()->nik ?? null;
-        if (!$userNik || $usaha->nik !== $userNik) {
+        $userId = Auth::id();
+        if (!$userId || $usaha->user_id !== $userId) {
             abort(403, 'Anda tidak memiliki hak akses untuk mengajukan ulang usaha ini.');
         }
         if ($usaha->status_verifikasi !== 'Rejected') {
@@ -180,8 +180,8 @@ class KelolaUmkmController extends Controller
     {
         $usaha = UmkmUsaha::findOrFail($id);
 
-        $userNik = Auth::user()->nik ?? null;
-        if (!$userNik || $usaha->nik !== $userNik) {
+        $userId = Auth::id();
+        if (!$userId || $usaha->user_id !== $userId) {
             abort(403, 'Anda tidak memiliki hak akses untuk mengubah foto sampul usaha ini.');
         }
 
@@ -204,25 +204,25 @@ class KelolaUmkmController extends Controller
 
     public function storeProduk(Request $request)
     {
-        $userNik = Auth::user()->nik ?? null;
-        if (!$userNik) {
+        $userId = Auth::id();
+        if (!$userId) {
             return back()->with('error', 'Silakan login terlebih dahulu untuk menambah produk.');
         }
 
         $selectedUsahaId = $request->get('umkm_usaha_id') ?? session('selected_umkm_usaha_id');
         $umkm = null;
         if ($selectedUsahaId) {
-            $umkm = UmkmUsaha::where('id', $selectedUsahaId)->where('nik', $userNik)->first();
+            $umkm = UmkmUsaha::where('id', $selectedUsahaId)->where('user_id', $userId)->first();
         }
         if (!$umkm) {
-            $umkm = UmkmUsaha::where('nik', $userNik)->first();
+            $umkm = UmkmUsaha::where('user_id', $userId)->first();
         }
 
         if (!$umkm) {
             return back()->with('error', 'Silakan daftarkan usaha terlebih dahulu sebelum menambah produk.');
         }
 
-        if ($umkm->nik !== $userNik) {
+        if ($umkm->user_id !== $userId) {
             abort(403, 'Anda tidak memiliki izin untuk menambahkan produk pada usaha ini.');
         }
 
@@ -310,8 +310,8 @@ class KelolaUmkmController extends Controller
     {
         $produk = UmkmProduk::with('usaha')->findOrFail($id);
 
-        $userNik = Auth::user()->nik ?? null;
-        if (!$userNik || !$produk->usaha || $produk->usaha->nik !== $userNik) {
+        $userId = Auth::id();
+        if (!$userId || !$produk->usaha || $produk->usaha->user_id !== $userId) {
             abort(403, 'Anda tidak memiliki hak akses untuk mengubah produk ini.');
         }
 
@@ -399,8 +399,8 @@ class KelolaUmkmController extends Controller
     {
         $produk = UmkmProduk::with('usaha')->findOrFail($id);
 
-        $userNik = Auth::user()->nik ?? null;
-        if (!$userNik || !$produk->usaha || $produk->usaha->nik !== $userNik) {
+        $userId = Auth::id();
+        if (!$userId || !$produk->usaha || $produk->usaha->user_id !== $userId) {
             abort(403, 'Anda tidak memiliki hak akses untuk menghapus produk ini.');
         }
 

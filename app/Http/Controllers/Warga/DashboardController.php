@@ -23,8 +23,8 @@ class DashboardController extends Controller
         $user = $request->user();
 
         $anggotaKeluarga = [];
-        if ($user && $user->nik) {
-            $penduduk = Penduduk::where('nik', $user->nik)->first();
+        if ($user && $user->penduduk_id) {
+            $penduduk = $user->penduduk;
             if ($penduduk && $penduduk->no_kk) {
                 $anggotaKeluarga = Penduduk::where('no_kk', $penduduk->no_kk)->get();
             }
@@ -73,8 +73,8 @@ class DashboardController extends Controller
             })
             ->all();
 
-        if ($user && $user->nik) {
-            $pendingUmkmListCount = UmkmUsaha::where('nik', $user->nik)
+        if ($user && $user->penduduk_id) {
+            $pendingUmkmListCount = UmkmUsaha::where('user_id', $user->id)
                 ->where('status_verifikasi', 'Pending')
                 ->latest()
                 ->count();
@@ -126,8 +126,8 @@ class DashboardController extends Controller
 
         // Query surat status untuk notifikasi
         $suratNotif = [];
-        if ($user && $user->nik) {
-            $pendudukSurat = Penduduk::where('nik', $user->nik)->first();
+        if ($user && $user->penduduk_id) {
+            $pendudukSurat = $user->penduduk;
             if ($pendudukSurat) {
                 $suratList = PengajuanSurat::where('penduduk_id', $pendudukSurat->id)
                     ->whereIn('status', ['Diajukan', 'Disetujui RT', 'Disetujui RW', 'Ditolak RT', 'Ditolak RW'])

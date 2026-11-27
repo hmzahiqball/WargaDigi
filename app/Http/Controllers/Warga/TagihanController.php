@@ -15,9 +15,9 @@ class TagihanController extends Controller
     private function getKeluargaId()
     {
         $user = Auth::user();
-        if (!$user->nik) return null;
+        if (! $user->penduduk_id) return null;
 
-        $penduduk = Penduduk::with('keluarga')->where('nik', $user->nik)->first();
+        $penduduk = $user->penduduk()->with('keluarga')->first();
         if ($penduduk && $penduduk->keluarga) {
             return $penduduk->keluarga->id;
         }
@@ -46,7 +46,7 @@ class TagihanController extends Controller
             ->withQueryString();
 
         // Get Rekening config for RT, RW, and DKM
-        $penduduk = Penduduk::with('keluarga')->where('nik', Auth::user()->nik)->first();
+        $penduduk = Auth::user()->penduduk()->with('keluarga')->first();
         $rtId = ($penduduk && $penduduk->keluarga) ? $penduduk->keluarga->rt_id : null;
 
         $rekeningRt = $rtId ? RekeningBendahara::where('unit', 'RT')->where('rt_id', $rtId)->first() : null;

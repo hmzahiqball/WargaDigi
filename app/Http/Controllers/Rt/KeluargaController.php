@@ -64,7 +64,8 @@ class KeluargaController extends Controller
 
             // Data Penduduk (array, minimal 1).
             'penduduk'                        => ['required', 'array', 'min:1'],
-            'penduduk.*.nik'                  => ['required', 'string', 'size:16', 'distinct', Rule::unique('penduduk', 'nik')],
+            // NIK opsional (keamanan data KTP); bila diisi harus 16 digit dan unik.
+            'penduduk.*.nik'                  => ['nullable', 'digits:16', 'distinct', Rule::unique('penduduk', 'nik')],
             'penduduk.*.no_wa'                => ['nullable', 'string', 'max:20', 'regex:/^[0-9+\-\s]+$/'],
             'penduduk.*.nama_lengkap'         => ['required', 'string', 'max:100'],
             'penduduk.*.alamat'               => ['nullable', 'string', 'max:255'],
@@ -126,36 +127,24 @@ class KeluargaController extends Controller
         // Nomor WA keluarga diambil dari pemegang akun (kontak utama keluarga).
         $noWaKeluarga = $validated['penduduk'][$pemegangIdx]['no_wa'] ?? null;
 
-        // Token aktivasi sekali pakai (Opsi B): warga menetapkan password via link.
-        $activationToken = \Illuminate\Support\Str::random(40);
-
         // KTP/KK hasil OCR dikonversi ke WebP dan dipindah ke folder final saat data disimpan.
         // Bila penyimpanan gagal, berkas final dibuang; bila berhasil, berkas sementara dibuang.
         $berkas = \App\Services\DokumenSementara::untuk($request->user());
-        $berkas->jalankan(function () use ($berkas, &$validated, $rtId, $kepala, $pemegangIdx, $statusWarga, $noWaKeluarga, $activationToken) {
-            $validated['file_kk_path'] = $berkas->finalisasi($validated['file_kk_path'] ?? null, 'dokumen/kk');
+        $hasil = null;
+        $berkas->jalankan(function () use ($berkas, &$validated, &$hasil, $rtId, $pemegangIdx, $statusWarga, $noWaKeluarga) {
+            $fileKk = $berkas->finalisasi($validated['file_kk_path'] ?? null, 'dokumen/kk');
+            $anggota = [];
             foreach ($validated['penduduk'] as $i => $p) {
-                $validated['penduduk'][$i]['file_ktp_path'] = $berkas->finalisasi($p['file_ktp_path'] ?? null, 'dokumen/ktp');
+                $p['file_ktp'] = $berkas->finalisasi($p['file_ktp_path'] ?? null, 'dokumen/ktp');
+                // File KK ditautkan ke kepala keluarga.
+                $p['file_kk'] = $p['status_hubungan_keluarga'] === 'Kepala Keluarga' ? $fileKk : null;
+                unset($p['file_ktp_path']);
+                $anggota[$i] = $p;
             }
 
-            $this->simpanKeluargaBaru($validated, $rtId, $kepala, $pemegangIdx, $statusWarga, $noWaKeluarga, $activationToken);
-        });
-
-        return redirect()
-            ->route('rt.penduduk.index')
-            ->with('success', 'Data keluarga berhasil disimpan. Bagikan link aktivasi di bawah kepada pemegang akun agar dapat membuat username & password sendiri.')
-            ->with('activation_link', route('aktivasi.token', ['token' => $activationToken]))
-            ->with('activation_username', $kepala['nama_lengkap'] ?? 'pemegang akun');
-    }
-
-    /** Simpan keluarga, penduduk, dan akun pemegang dalam satu transaksi. */
-    private function simpanKeluargaBaru(array $validated, $rtId, array $kepala, int $pemegangIdx, string $statusWarga, ?string $noWaKeluarga, string $activationToken): void
-    {
-        DB::transaction(function () use ($validated, $rtId, $kepala, $pemegangIdx, $statusWarga, $noWaKeluarga, $activationToken) {
-            $keluarga = Keluarga::create([
+            $hasil = app(\App\Services\Keluarga\PendaftaranKeluarga::class)->daftarkan([
                 'no_kk' => $validated['no_kk'],
                 'no_wa' => $noWaKeluarga,
-                'nik_kepala_keluarga' => $kepala['nik'],
                 'alamat' => $validated['alamat'],
                 'alamat_domisili' => $validated['alamat_domisili'] ?? null,
                 'rw' => $validated['rw'] ?? null,
@@ -165,67 +154,14 @@ class KeluargaController extends Controller
                 'provinsi' => $validated['provinsi'] ?? null,
                 'kode_pos' => $validated['kode_pos'] ?? null,
                 'pemilik_rumah' => (bool) ($validated['pemilik_rumah'] ?? false),
-                'status_warga' => $statusWarga,
-                'rt_id' => $rtId,
-                'status_aktivasi' => 'Unverified',
-            ]);
-
-            // File KK ditautkan ke kepala keluarga.
-            $fileKkPath = $validated['file_kk_path'] ?? null;
-
-            foreach ($validated['penduduk'] as $i => $data) {
-                Penduduk::create([
-                    'keluarga_id' => $keluarga->id,
-                    'nik' => $data['nik'],
-                    'no_wa' => $data['no_wa'] ?? null,
-                    'nama_lengkap' => $data['nama_lengkap'],
-                    'alamat' => $data['alamat'] ?? null,
-                    'alamat_domisili' => $data['alamat_domisili'] ?? null,
-                    'jenis_kelamin' => $data['jenis_kelamin'],
-                    'tempat_lahir' => $data['tempat_lahir'],
-                    'tanggal_lahir' => $data['tanggal_lahir'],
-                    'agama' => $data['agama'],
-                    'pekerjaan' => $data['pekerjaan'],
-                    'pendidikan_terakhir' => $data['pendidikan_terakhir'] ?? null,
-                    'status_hubungan_keluarga' => $data['status_hubungan_keluarga'],
-                    'status_perkawinan' => $data['status_perkawinan'],
-                    'kewarganegaraan' => $data['kewarganegaraan'] ?? 'WNI',
-                    'status_warga' => in_array($data['status_warga'] ?? null, ['tetap', 'tidak_tetap'], true)
-                        ? $data['status_warga']
-                        : $statusWarga,
-                    'nama_ayah' => $data['nama_ayah'] ?? null,
-                    'nama_ibu' => $data['nama_ibu'] ?? null,
-                    'file_kk' => $data['status_hubungan_keluarga'] === 'Kepala Keluarga' ? $fileKkPath : null,
-                    'file_ktp' => $data['file_ktp_path'] ?? null,
-                ]);
-            }
-
-            // Akun warga untuk penduduk pemegang akun.
-            $pemegang = $validated['penduduk'][$pemegangIdx];
-            $user = new User();
-            $user->fill([
-                'nik' => $pemegang['nik'],
-                // Username sementara unik; warga menetapkan username final saat aktivasi.
-                'username' => 'warga_' . \Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(12)),
-                'role' => 'Warga',
-                // Password sementara acak; warga akan menetapkan sendiri saat aktivasi.
-                'password' => \Illuminate\Support\Str::random(32),
-                'status_akun' => 'Unverified',
-                'activation_token' => $activationToken,
-                'activation_token_created_at' => now(),
-                'rt_id' => $rtId,
-            ]);
-            $user->save();
-
-            if (class_exists(Role::class)) {
-                try {
-                    Role::findOrCreate('Warga', 'web');
-                    $user->syncRoles(['Warga']);
-                } catch (\Throwable $e) {
-                    // Abaikan bila tabel permission belum ada.
-                }
-            }
+            ], $anggota, $pemegangIdx, $rtId, $statusWarga);
         });
+
+        return redirect()
+            ->route('rt.penduduk.index')
+            ->with('success', 'Data keluarga berhasil disimpan. Bagikan link aktivasi di bawah kepada pemegang akun agar dapat membuat username & password sendiri.')
+            ->with('activation_link', route('aktivasi.token', ['token' => $hasil['token']]))
+            ->with('activation_username', $validated['penduduk'][$pemegangIdx]['nama_lengkap'] ?? 'pemegang akun');
     }
 
     /**
@@ -259,7 +195,7 @@ class KeluargaController extends Controller
         }
 
         // Akun pemegang (kepala keluarga) untuk info status aktivasi + link.
-        $akun = \App\Models\User::where('nik', $keluargaModel->nik_kepala_keluarga)->first();
+        $akun = $keluargaModel->akunPemegang();
         $linkAktivasi = ($akun && $akun->status_akun !== 'Active' && $akun->activation_token)
             ? route('aktivasi.token', ['token' => $akun->activation_token])
             : null;
@@ -288,7 +224,7 @@ class KeluargaController extends Controller
             abort(403, 'Keluarga ini berada di luar RT Anda.');
         }
 
-        $akun = \App\Models\User::where('nik', $keluargaModel->nik_kepala_keluarga)->first();
+        $akun = $keluargaModel->akunPemegang();
         if (! $akun) {
             return back()->withErrors(['akun' => 'Akun pemegang keluarga tidak ditemukan.']);
         }
@@ -322,7 +258,8 @@ class KeluargaController extends Controller
         }
 
         $validated = $request->validate([
-            'nik'                      => ['required', 'string', 'size:16', Rule::unique('penduduk', 'nik')],
+            // NIK opsional (keamanan data KTP); bila diisi harus 16 digit dan unik.
+            'nik'                      => ['nullable', 'digits:16', Rule::unique('penduduk', 'nik')],
             'nama_lengkap'             => ['required', 'string', 'max:100'],
             'status_hubungan_keluarga' => ['required', 'string', 'max:50', Rule::notIn(['Kepala Keluarga'])],
             'jenis_kelamin'            => ['required', 'in:L,P'],
@@ -343,7 +280,7 @@ class KeluargaController extends Controller
         // Anggota keluarga TIDAK memperoleh akun (hanya record penduduk).
         Penduduk::create([
             'keluarga_id' => $keluargaModel->id,
-            'nik' => $validated['nik'],
+            'nik' => $validated['nik'] ?? null,
             'nama_lengkap' => $validated['nama_lengkap'],
             'jenis_kelamin' => $validated['jenis_kelamin'],
             'tempat_lahir' => $validated['tempat_lahir'],
@@ -376,8 +313,8 @@ class KeluargaController extends Controller
         }
 
         // Fallback: dari data penduduk -> keluarga (untuk akun RT bertaut NIK).
-        if ($user->nik) {
-            $penduduk = Penduduk::with('keluarga')->where('nik', $user->nik)->first();
+        if ($user->penduduk_id) {
+            $penduduk = $user->penduduk()->with('keluarga')->first();
             if ($penduduk && $penduduk->keluarga) {
                 return $penduduk->keluarga->rt_id;
             }

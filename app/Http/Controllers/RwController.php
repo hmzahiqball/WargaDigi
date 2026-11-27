@@ -473,7 +473,7 @@ class RwController extends Controller
             'is_active' => true,
         ]);
 
-        $pemilik = \App\Models\User::where('nik', $usaha->nik)->first();
+        $pemilik = $usaha->user;
         if ($pemilik) {
             $pemilik->notify(new \App\Notifications\UmkmStatusNotification($usaha, 'Approved'));
         }
@@ -505,7 +505,7 @@ class RwController extends Controller
             'catatan_verifikasi' => $catatan,
         ]);
 
-        $pemilik = \App\Models\User::where('nik', $usaha->nik)->first();
+        $pemilik = $usaha->user;
         if ($pemilik) {
             $pemilik->notify(new \App\Notifications\UmkmStatusNotification($usaha, 'Rejected', $catatan));
         }
@@ -532,7 +532,7 @@ class RwController extends Controller
 
         $usaha->update(['is_active' => false, 'catatan_verifikasi' => $catatan]);
 
-        $pemilik = \App\Models\User::where('nik', $usaha->nik)->first();
+        $pemilik = $usaha->user;
         $pemilik?->notify(new \App\Notifications\UmkmStatusNotification($usaha, 'Nonaktif', $catatan));
 
         return redirect()->back()->with('success', 'Usaha ' . $usaha->nama_usaha . ' telah dinonaktifkan dan tidak tampil di Pojok UMKM.');
@@ -549,7 +549,7 @@ class RwController extends Controller
 
         $usaha->update(['is_active' => true, 'catatan_verifikasi' => null]);
 
-        $pemilik = \App\Models\User::where('nik', $usaha->nik)->first();
+        $pemilik = $usaha->user;
         $pemilik?->notify(new \App\Notifications\UmkmStatusNotification($usaha, 'Aktif'));
 
         return redirect()->back()->with('success', 'Usaha ' . $usaha->nama_usaha . ' telah diaktifkan kembali.');

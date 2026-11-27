@@ -42,7 +42,7 @@
                         <dt class="col-sm-4">Nama Lengkap</dt>
                         <dd class="col-sm-8">{{ $penduduk->nama_lengkap }}</dd>
                         <dt class="col-sm-4">NIK</dt>
-                        <dd class="col-sm-8">{{ $penduduk->nik }}</dd>
+                        <dd class="col-sm-8">{{ $penduduk->nikTampil() }}</dd>
                         <dt class="col-sm-4">Nomor WA</dt>
                         <dd class="col-sm-8">{{ $penduduk->no_wa ?: '-' }}</dd>
                         <dt class="col-sm-4">Jenis Kelamin</dt>

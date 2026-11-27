@@ -214,7 +214,7 @@ class WargaKeluargaTest extends TestCase
 
         $this->actingAs($warga)
             ->post(route('warga.keluarga.pindah-akun.store'), [
-                'nik_tujuan' => $anggota->nik,
+                'penduduk_tujuan_id' => $anggota->id,
             ])
             ->assertRedirect(route('warga.keluarga.index'))
             ->assertSessionHas('success');

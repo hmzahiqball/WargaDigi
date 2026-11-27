@@ -165,7 +165,7 @@ class AuthController extends Controller
     /**
      * Find all Users associated with a household WhatsApp number.
      *
-     * Chain: keluarga.no_wa -> (penduduk.nik + nik_kepala_keluarga) -> users.nik
+     * Chain: keluarga.no_wa -> anggota (penduduk.id) -> users.penduduk_id (NIK boleh kosong)
      * Satu nomor WA dapat terhubung ke beberapa akun; pemanggil bertanggung jawab
      * memilih akun yang tepat (mis. berdasarkan kecocokan password).
      *
@@ -182,23 +182,13 @@ class AuthController extends Controller
             return $this->normalizeWhatsapp((string) $k->no_wa) === $normalizedWa;
         });
 
-        $niks = [];
-        foreach ($keluargaRecords as $keluarga) {
-            foreach ($keluarga->anggota()->pluck('nik')->toArray() as $nik) {
-                $niks[] = $nik;
-            }
-            if ($keluarga->nik_kepala_keluarga) {
-                $niks[] = $keluarga->nik_kepala_keluarga;
-            }
-        }
+        $idPenduduk = \App\Models\Penduduk::whereIn('keluarga_id', $keluargaRecords->pluck('id'))->pluck('id');
 
-        $niks = array_values(array_unique($niks));
-
-        if (empty($niks)) {
+        if ($idPenduduk->isEmpty()) {
             return collect();
         }
 
-        return \App\Models\User::whereIn('nik', $niks)->get();
+        return \App\Models\User::whereIn('penduduk_id', $idPenduduk)->get();
     }
 
     /**

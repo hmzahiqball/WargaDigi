@@ -26,7 +26,9 @@ class PejabatController extends Controller
             ->keyBy(fn ($p) => $p->jabatan . '|' . ($p->rt_id ?? ''));
 
         // Daftar penduduk ringkas untuk pilihan di modal: [nik, nama, rt_id].
+        // Pejabat ditautkan lewat NIK, jadi hanya penduduk ber-NIK yang bisa dipilih.
         $penduduk = Penduduk::with('keluarga:id,rt_id')
+            ->whereNotNull('nik')
             ->orderBy('nama_lengkap')
             ->get(['nik', 'nama_lengkap', 'keluarga_id'])
             ->map(fn ($p) => [$p->nik, $p->nama_lengkap, optional($p->keluarga)->rt_id])

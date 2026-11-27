@@ -165,10 +165,11 @@ class AdminController extends Controller
             $userRoles[$u->id] = $u->roleNames();
         }
 
-        // Opsi "Ambil dari warga": semua penduduk yang BELUM memiliki akun.
-        $nikBerakun = \App\Models\User::whereNotNull('nik')->pluck('nik')->all();
+        // Opsi "Ambil dari warga": penduduk ber-NIK yang BELUM memiliki akun. Pengurus ditautkan
+        // ke Kepengurusan lewat NIK, jadi penduduk tanpa NIK perlu melengkapi NIK lebih dulu.
         $pendudukOptions = \App\Models\Penduduk::with('keluarga.rt:id,kode_rt')
-            ->whereNotIn('nik', $nikBerakun)
+            ->whereNotNull('nik')
+            ->whereDoesntHave('user')
             ->orderBy('nama_lengkap')
             ->get(['nik', 'nama_lengkap', 'status_hubungan_keluarga', 'keluarga_id'])
             ->map(fn ($p) => [
@@ -219,12 +220,12 @@ class AdminController extends Controller
         $user = \App\Models\User::findOrFail($id);
         $roles = array_values(array_unique($validated['roles']));
 
-        // Guard: peran Warga membutuhkan NIK kependudukan (akun warga = kepala keluarga).
-        if (in_array('Warga', $roles, true) && empty($user->nik)) {
+        // Guard: peran Warga membutuhkan akun yang tertaut ke data penduduk (NIK boleh kosong).
+        if (in_array('Warga', $roles, true) && empty($user->penduduk_id)) {
             return back()
                 ->with('open_edit_user', $user->id)
                 ->withErrors([
-                    'roles' => 'Peran Warga hanya untuk akun yang tertaut NIK kependudukan.',
+                    'roles' => 'Peran Warga hanya untuk akun yang tertaut ke data penduduk.',
                 ]);
         }
 
@@ -240,7 +241,7 @@ class AdminController extends Controller
         // pertahankan rt_id lama / RT warga; bila bukan peran RT, kosongkan.
         if (array_intersect($roles, $this->rolesButuhRt())) {
             $rtId = $validated['rt_id'] ?? $user->rt_id
-                ?? optional(optional(\App\Models\Penduduk::with('keluarga')->where('nik', $user->nik)->first())->keluarga)->rt_id;
+                ?? optional(optional($user->penduduk()->with('keluarga')->first())->keluarga)->rt_id;
             if (! $rtId) {
                 return back()->with('open_edit_user', $user->id)->withErrors([
                     'rt_id' => 'Pilih RT untuk peran operator/ketua RT.',

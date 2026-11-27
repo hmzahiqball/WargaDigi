@@ -33,7 +33,7 @@ class OpKeuanganController extends Controller
             $unit = 'RT';
             $rt_id = $user->rt_id;
             if (!$rt_id) {
-                $penduduk = \App\Models\Penduduk::with('keluarga')->where('nik', $user->nik)->first();
+                $penduduk = $user->penduduk()->with('keluarga')->first();
                 if ($penduduk && $penduduk->keluarga) {
                     $rt_id = $penduduk->keluarga->rt_id;
                 }

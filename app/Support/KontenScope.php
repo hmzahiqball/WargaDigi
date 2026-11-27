@@ -30,10 +30,10 @@ class KontenScope
         if (! empty($rt)) {
             return $rt;
         }
-        if (! $user->nik) {
+        if (! $user->penduduk_id) {
             return null;
         }
-        $penduduk = Penduduk::where('nik', $user->nik)->first();
+        $penduduk = $user->penduduk;
 
         return $penduduk?->keluarga_id ? Keluarga::find($penduduk->keluarga_id)?->rt_id : null;
     }

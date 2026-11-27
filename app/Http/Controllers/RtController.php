@@ -15,7 +15,7 @@ class RtController extends Controller
         $user = auth()->user();
         $rtId = $user ? $user->rt_id : null;
         if (!$rtId && $user) {
-            $penduduk = \App\Models\Penduduk::with('keluarga')->where('nik', $user->nik)->first();
+            $penduduk = $user->penduduk()->with('keluarga')->first();
             if ($penduduk && $penduduk->keluarga) {
                 $rtId = $penduduk->keluarga->rt_id;
             }
