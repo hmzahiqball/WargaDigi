@@ -350,7 +350,7 @@ Setiap kartu memuat ikon, nama surat, dan penjelasan singkat. Di bawah kartu ada
 >
 > Pak **Budi Santoso** belum masuk. Ia membuka Layanan Mandiri dari HP, memilih kartu **Surat Keterangan Domisili**, lalu diminta masuk.
 >
-> - **Masuk sebagai:** tidak masuk (lalu `budisantoso`, kata sandi `password`)
+> - **Masuk sebagai:** tidak masuk (lalu `budisantoso`, kata sandi `warga_pass`)
 > - **Jenis surat:** Surat Keterangan Domisili
 > - **Lanjutan cerita:** pengajuan lengkap ada di `01-Warga.md`, cerita C-01.
 
@@ -700,7 +700,7 @@ Selain di dalam aplikasi, browser dapat meminta izin menampilkan notifikasi di p
 >
 > Pak **Budi Santoso** masuk dan melihat angka merah di lonceng, lalu membukanya.
 >
-> - **Masuk sebagai:** `budisantoso`, kata sandi `password`
+> - **Masuk sebagai:** `budisantoso`, kata sandi `warga_pass`
 > - **Yang terlihat:** notifikasi "Tagihan Belum Lunas" untuk "Perbaikan Toa Masjid", "Iuran Perbaikan Got", dan "Iuran Kematian"
 
 **1. Tekan ikon lonceng.**

@@ -13,7 +13,8 @@ use Illuminate\Database\Seeder;
  * - Ketua RW   : Dedi Mulyadi (RT 02)
  * - Ketua RT 01: Ahmad Zaki
  * - Ketua RT 03: Budi Sampurno (akun budisampurno)
- * - Bendahara RW   : Hendra Gunawan (RT 01)
+ * - Bendahara RW   : Siti Rahma (akun sitirahma)
+ * - Bendahara RT 01: Dewi Sartika (akun dewisartika)
  * - Bendahara RT 03: Siti Aminah
  *
  * Idempoten: jabatan yang sudah terisi pejabat aktif tidak diganti.
@@ -30,7 +31,8 @@ class PejabatDemoSeeder extends Seeder
             ['ketua_rw',     null, '3217010101010004'],
             ['ketua_rt',     '01', '3217010101010008'],
             ['ketua_rt',     '03', '3217010101010003'],
-            ['bendahara_rw', null, '3217010101010002'],
+            ['bendahara_rw', null, '3204111122220003'],
+            ['bendahara_rt', '01', '3217010101010013'],
             ['bendahara_rt', '03', '3217010101010011'],
         ];
 

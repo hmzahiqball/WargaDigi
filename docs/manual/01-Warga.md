@@ -141,11 +141,11 @@ Buka https://wargadigi21.com, tekan **Masuk**, lalu isi **Username atau Nomor Wh
 >
 > Pak **Budi Santoso** baru menerima kabar bahwa surat bisa diajukan lewat aplikasi. Ia masuk dari HP.
 >
-> - **Masuk sebagai:** `budisantoso`, kata sandi `password`
+> - **Masuk sebagai:** `budisantoso`, kata sandi `warga_pass`
 > - **Hasil:** langsung tiba di **Dashboard Warga**
 
 **1. Masuk.**
-Isi `budisantoso` dan `password`, lalu tekan **Masuk**.
+Isi `budisantoso` dan `warga_pass`, lalu tekan **Masuk**.
 
 ✅ **Hasilnya:** Anda tiba di **Dashboard Warga** (`/warga/dashboard`) dengan menu samping khusus Warga.
 
@@ -371,7 +371,7 @@ Di tabel **Anggota Keluarga**, tombol **Detail** membuka halaman **Detail Pendud
 >
 > Siti Rahma, istri Pak **Budi Santoso**, kini bekerja sebagai guru honorer. Pak Budi mengajukan perubahan data pekerjaan.
 >
-> - **Masuk sebagai:** `budisantoso`, kata sandi `password`
+> - **Masuk sebagai:** `budisantoso`, kata sandi `warga_pass`
 > - **Anggota:** Siti Rahma (Istri)
 > - **Isian yang diubah:** **Pekerjaan** dari `Ibu Rumah Tangga` menjadi `Guru Honorer`
 > - **Selanjutnya:** Ketua RT 03 memeriksa. Lihat `02-Ketua-RT.md`, cerita C-10 bagian 2. Lalu RW menyetujui. Lihat `05-Admin-RW.md`, cerita C-10 bagian 3.
@@ -531,7 +531,7 @@ Bagian isian yang kosong akan dicetak berupa titik-titik pada surat untuk diisi 
 >
 > Pak **Budi Santoso**, warga RT 03, mau membuka rekening tabungan di bank. Petugas bank meminta **Surat Keterangan Domisili** dari RT/RW. Malam itu Pak Budi mengajukannya dari HP sambil santai di rumah.
 >
-> - **Masuk sebagai:** `budisantoso`, kata sandi `password`
+> - **Masuk sebagai:** `budisantoso`, kata sandi `warga_pass`
 > - **Jenis surat:** Surat Keterangan Domisili
 > - **Pemohon:** Budi Santoso (dirinya sendiri)
 > - **Keperluan:** Pembukaan rekening tabungan di bank
@@ -890,7 +890,7 @@ Tombol hijau **Bayar Iuran** hanya tampil bila masih ada bulan yang belum dibaya
 >
 > Pak **Budi Santoso** ingin membayar iuran bulan ini lewat transfer ke rekening bendahara RT 03.
 >
-> - **Masuk sebagai:** `budisantoso`, kata sandi `password`
+> - **Masuk sebagai:** `budisantoso`, kata sandi `warga_pass`
 > - **Iuran:** Iuran Bulanan Warga, Rp60.000 per bulan (RT 03)
 > - **Bulan yang dibayar:** bulan berjalan (satu bulan)
 > - **Tanggal bayar:** hari ini
@@ -1003,7 +1003,7 @@ Penting: tagihan RW yang tertulis "dibayar lewat RT" dibayar ke **rekening atau 
 >
 > Warga RW 21 diminta membantu perbaikan got utama. Pak **Budi Santoso** membayar tagihan **Iuran Perbaikan Got** lewat transfer ke rekening RT 03.
 >
-> - **Masuk sebagai:** `budisantoso`, kata sandi `password`
+> - **Masuk sebagai:** `budisantoso`, kata sandi `warga_pass`
 > - **Tagihan:** Iuran Perbaikan Got, Rp30.000 (iuran RW, dikumpulkan lewat RT)
 > - **Nominal dibayar:** 30000 (minimal; boleh lebih)
 > - **Metode:** Transfer, bukti berupa foto struk (JPG)
@@ -1255,7 +1255,7 @@ Konfirmasi kehadiran (RSVP) hanya ada pada agenda yang diaktifkan operator konte
 >
 > Operator konten RW sudah menerbitkan agenda rapat. Pak **Budi Santoso** melihatnya dan menyatakan akan hadir.
 >
-> - **Masuk sebagai:** `budisantoso`, kata sandi `password`
+> - **Masuk sebagai:** `budisantoso`, kata sandi `warga_pass`
 > - **Agenda:** Rapat Pengurus dan Warga RW 21 (Balai RW 21, pukul 19.00, beberapa hari ke depan)
 > - **Pilihan:** **Hadir**
 > - **Sebelumnya:** Operator Konten RW menyiapkan agenda. Lihat `07-Op-Konten-RW.md`, cerita C-09 bagian 1.
@@ -1585,7 +1585,7 @@ Catatan: usaha berstatus Pending hanya bisa dibuka halaman kelolanya bila Anda b
 >
 > Pendaftaran **Koperasi Warga Tanimulya** milik Pak **Budi Santoso** ditolak karena kurang lengkap. Ia memperbaiki deskripsi lalu mengajukan ulang.
 >
-> - **Masuk sebagai:** `budisantoso`, kata sandi `password`
+> - **Masuk sebagai:** `budisantoso`, kata sandi `warga_pass`
 > - **Usaha:** Koperasi Warga Tanimulya (kategori Koperasi)
 > - **Alasan penolakan (data demo):** Lengkapi deskripsi pengurus koperasi dan foto tempat usaha, lalu ajukan ulang.
 > - **Perbaikan:** deskripsi diisi `Simpan pinjam warga dan penjualan sembako. Pengurus: Budi Santoso (ketua) dan Siti Rahma (bendahara).`, lalu foto sampul diganti

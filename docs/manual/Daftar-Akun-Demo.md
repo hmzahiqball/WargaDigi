@@ -16,8 +16,19 @@ Alamat: https://wargadigi21.com/login
 | 10 | Ketua RT 03 + Warga | Pak Budi Sampurno | `budisampurno` | `password` |
 | 11 | Op Konten RT 03 | Mbak Nisa* | `opkonten_3` | `password` |
 | 12 | Op Keuangan RT 03 | Bu Siti Aminah | `operator_rt3` | `password` |
-| 13 | Warga RT 03 | Pak Budi Santoso | `budisantoso` | `password` |
+| 13 | Warga RT 03 | Pak Budi Santoso | `budisantoso` | `warga_pass` |
 | 14 | Warga RT 03 (nonaktif) | Doni Setiawan | `donisetiawan` | `password` |
+
+Akun uji coba bernama tokoh (dibuat seeder yang sama):
+
+| No | Role | Nama | Username | Password |
+|---|---|---|---|---|
+| 15 | Admin RW | Siti Aminah | `sitiaminah` | `password` |
+| 16 | Ketua RW | Dedi Mulyadi | `dedimulyadi` | `password` |
+| 17 | Bendahara RW (Op Keuangan RW) | Siti Rahma | `sitirahma` | `password` |
+| 18 | Ketua RT 01 | Ahmad Zaki | `ahmadzaki` | `password` |
+| 19 | Op Konten RT 01 | Andi Saputra | `andisaputra` | `password` |
+| 20 | Bendahara RT 01 (Op Keuangan RT) | Dewi Sartika | `dewisartika` | `password` |
 
 \* Nama tokoh fiktif untuk manual. Akun pengurus tidak punya nama di aplikasi, jadi yang tampil di
 layar adalah username.
