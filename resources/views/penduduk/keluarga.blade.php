@@ -3,21 +3,8 @@
 @section('title', 'Detail Keluarga')
 
 @php
-    // Susun alamat KK lengkap.
-    $bagian = [];
-    if (! empty($keluarga->alamat)) { $bagian[] = $keluarga->alamat; }
-    $rtKode = $keluarga->rt?->kode_rt;
-    if ($rtKode || $keluarga->rw) {
-        $bagian[] = 'RT ' . str_pad((string) ($rtKode ?? '000'), 3, '0', STR_PAD_LEFT)
-            . '/RW ' . str_pad((string) ($keluarga->rw ?? '000'), 3, '0', STR_PAD_LEFT);
-    }
-    if (! empty($keluarga->kelurahan)) { $bagian[] = 'Kel. ' . $keluarga->kelurahan; }
-    if (! empty($keluarga->kecamatan)) { $bagian[] = 'Kec. ' . $keluarga->kecamatan; }
-    if (! empty($keluarga->kabupaten)) { $bagian[] = $keluarga->kabupaten; }
-    $prov = $keluarga->provinsi;
-    if (! empty($keluarga->kode_pos)) { $prov = ($prov ? $prov . ' ' : '') . $keluarga->kode_pos; }
-    if (! empty($prov)) { $bagian[] = $prov; }
-    $alamatLengkap = implode(', ', $bagian);
+    // Alamat sesuai KK; kosong bila belum diisi (mis. warga tidak tetap hasil Import KK).
+    $alamatLengkap = filled($keluarga->alamat) ? $keluarga->alamatLengkap() : null;
 @endphp
 
 @section('content')
@@ -42,7 +29,14 @@
                 <dt class="col-sm-3">Kepala Keluarga</dt>
                 <dd class="col-sm-9">{{ $keluarga->kepalaKeluarga?->nama_lengkap ?? '-' }}</dd>
                 <dt class="col-sm-3">Alamat (sesuai KK)</dt>
-                <dd class="col-sm-9">{{ $alamatLengkap ?: '-' }}</dd>
+                <dd class="col-sm-9">
+                    @if($alamatLengkap)
+                        {{ $alamatLengkap }}
+                    @else
+                        <span class="badge rounded-pill text-bg-warning" data-testid="alamat-kk-belum-diisi">Belum diisi</span>
+                        <span class="small text-muted ms-1">Dilengkapi warga lewat Ajukan Perubahan KK.</span>
+                    @endif
+                </dd>
                 <dt class="col-sm-3">Alamat Domisili</dt>
                 <dd class="col-sm-9">{{ $keluarga->alamat_domisili ?: '-' }}</dd>
                 <dt class="col-sm-3">Status KK</dt>

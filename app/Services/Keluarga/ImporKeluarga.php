@@ -18,8 +18,8 @@ use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
  * Import data KK dari Excel oleh Ketua RT: satu baris = satu KK.
  * Kolom: No KK, Nama Kepala Keluarga, Alamat Domisili, No WhatsApp, Status Warga.
  *
- * Alamat dari file disimpan sebagai alamat domisili; alamat sesuai KK dilengkapi warga
- * sendiri lewat Ajukan Perubahan KK.
+ * Alamat dari file disimpan sebagai alamat domisili. Untuk warga tetap alamat sesuai KK
+ * langsung terisi (lihat dataKeluarga); warga tidak tetap melengkapinya sendiri.
  *
  * Alurnya dua langkah: pratinjau (baca + periksa, hasil disimpan sementara di cache per
  * pengguna) lalu simpan (hanya baris valid, diperiksa ulang). Data lain (NIK, TTL, dll.)
@@ -143,8 +143,7 @@ class ImporKeluarga
             }
             try {
                 $hasil = $this->pendaftaran->daftarkan(
-                    // Alamat dari file = alamat domisili; alamat sesuai KK dilengkapi warga.
-                    ['no_kk' => $b['no_kk'], 'alamat' => null, 'alamat_domisili' => $b['alamat'], 'no_wa' => $b['no_wa']],
+                    $this->dataKeluarga($b),
                     [['nama_lengkap' => $b['nama'], 'no_wa' => $b['no_wa'], 'alamat_domisili' => $b['alamat'], 'status_hubungan_keluarga' => 'Kepala Keluarga']],
                     0, $rtId, $b['status_warga']
                 );
@@ -167,6 +166,28 @@ class ImporKeluarga
         Cache::put($this->kunciCache($userId, 'hasil-'.$kunciHasil), $disimpan, now()->addMinutes(self::MENIT_CACHE));
 
         return ['disimpan' => $disimpan, 'dilewati' => $dilewati, 'kunci_hasil' => $kunciHasil];
+    }
+
+    /**
+     * Kolom keluarga dari satu baris impor. Alamat dari file selalu menjadi alamat domisili.
+     * - Warga tetap: tinggal di RW ini, jadi alamat sesuai KK langsung terisi (alamat domisili +
+     *   RW/kelurahan/kecamatan/kabupaten/provinsi dari config wilayah; RT dari akun Ketua RT).
+     * - Warga tidak tetap: alamat sesuai KK dikosongkan, dilengkapi warga lewat Ajukan Perubahan KK.
+     *
+     * @param  array<string, mixed>  $b
+     * @return array<string, mixed>
+     */
+    private function dataKeluarga(array $b): array
+    {
+        $data = ['no_kk' => $b['no_kk'], 'alamat' => null, 'alamat_domisili' => $b['alamat'], 'no_wa' => $b['no_wa']];
+        if ($b['status_warga'] === 'tetap') {
+            $data['alamat'] = $b['alamat'];
+            foreach (['rw', 'kelurahan', 'kecamatan', 'kabupaten', 'provinsi'] as $kolom) {
+                $data[$kolom] = config('wilayah.'.$kolom);
+            }
+        }
+
+        return $data;
     }
 
     /** Daftar link aktivasi hasil impor (untuk diunduh), atau null bila kedaluwarsa. */

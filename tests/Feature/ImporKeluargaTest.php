@@ -147,12 +147,19 @@ class ImporKeluargaTest extends TestCase
         $kk = Keluarga::where('no_kk', '3217000000000001')->firstOrFail();
         $this->assertSame($this->rt->id, $kk->rt_id);
         $this->assertSame('081211110001', $kk->no_wa);
-        // Alamat dari file = alamat domisili; alamat sesuai KK dikosongkan untuk dilengkapi warga.
+        // Alamat dari file = alamat domisili. Warga tetap: alamat sesuai KK langsung terisi wilayah RW ini.
         $this->assertSame('Jl. Melati 1', $kk->alamat_domisili);
-        $this->assertNull($kk->alamat);
+        $this->assertSame('Jl. Melati 1', $kk->alamat);
         $this->assertSame('tetap', $kk->status_warga);
+        $this->assertSame(['021', 'Tanimulya', 'Ngamprah', 'Kabupaten Bandung Barat', 'Jawa Barat'], [$kk->rw, $kk->kelurahan, $kk->kecamatan, $kk->kabupaten, $kk->provinsi]);
+        $this->assertSame('Jl. Melati 1, RT 003/RW 021, Kel. Tanimulya, Kec. Ngamprah, Kabupaten Bandung Barat, Jawa Barat', $kk->alamatLengkap());
+        // Warga tidak tetap: alamat sesuai KK dikosongkan untuk dilengkapi warga.
         $kk2 = Keluarga::where('no_kk', '3217000000000002')->firstOrFail();
         $this->assertSame('tidak_tetap', $kk2->status_warga);
+        $this->assertNull($kk2->alamat);
+        $this->assertNull($kk2->rw);
+        $this->assertNull($kk2->kelurahan);
+        $this->assertSame('Jl. Melati 2', $kk2->alamat_domisili);
         $this->assertSame('tidak_tetap', $kk2->kepalaKeluarga->status_warga);
         $this->assertSame('Jl. Melati 2', $kk2->kepalaKeluarga->alamat_domisili);
         $kepala = $kk->kepalaKeluarga;
@@ -177,7 +184,9 @@ class ImporKeluargaTest extends TestCase
         $akun->forceFill(['status_akun' => 'Active'])->save();
         $this->actingAs($akun)->get(route('warga.keluarga.index'))->assertOk()
             ->assertSee('Ahmad Baru')->assertSee('Belum diisi')->assertSee('data-testid="badge-data-belum-lengkap"', false)
-            ->assertSee('data-testid="alamat-kk-belum-diisi"', false)->assertSee('Jl. Melati 1');
+            ->assertDontSee('data-testid="alamat-kk-belum-diisi"', false)->assertSee('RT 003/RW 021, Kel. Tanimulya');
+        $this->actingAs($ketua)->get(route('rt.keluarga.show', $kk2->id))->assertOk()
+            ->assertSee('data-testid="alamat-kk-belum-diisi"', false)->assertSee('Jl. Melati 2')->assertDontSee('RW 000');
         $this->actingAs($akun)->get(route('warga.surat.index'))->assertOk()->assertSee('data-testid="pemohon-belum-lengkap"', false);
 
         // Kunci pratinjau sekali pakai.
