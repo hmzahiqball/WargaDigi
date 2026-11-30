@@ -146,7 +146,7 @@ if [ "$COMMIT_LAMA" = "$COMMIT_BARU" ]; then
 fi
 
 if [ "$RESET_DEMO" = "1" ]; then
-    warn "MODE --reset-demo: SEMUA DATA di database akan DIHAPUS lalu diganti data demo (password akun: 'password')."
+    warn "MODE --reset-demo: SEMUA DATA di database akan DIHAPUS lalu diganti data demo (password akun: 'password', budisantoso: 'warga_pass')."
     if [ "$ASSUME_YES" != "1" ]; then
         read -r -p "Ketik RESET untuk melanjutkan: " JAWAB
         [ "$JAWAB" = "RESET" ] || die "Dibatalkan."
