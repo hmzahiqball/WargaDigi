@@ -47,7 +47,7 @@ class SuratController extends Controller
         // Kepala Keluarga dapat mengajukan surat untuk dirinya atau anggota keluarganya.
         $anggotaKeluarga = collect();
         if ($penduduk && $penduduk->keluarga) {
-            $alamat = $penduduk->keluarga->alamat;
+            $alamat = $penduduk->keluarga->alamat ?: 'Belum diisi (lengkapi lewat Ajukan Perubahan KK)';
             $anggotaKeluarga = Penduduk::where('keluarga_id', $penduduk->keluarga_id)
                 ->orderByRaw("CASE WHEN status_hubungan_keluarga = 'Kepala Keluarga' THEN 0 ELSE 1 END")
                 ->orderBy('nama_lengkap')
@@ -59,7 +59,7 @@ class SuratController extends Controller
                     'tempat_lahir' => $a->tempat_lahir,
                     'tanggal_lahir' => $a->tanggal_lahir ? $a->tanggal_lahir->format('d-m-Y') : '-',
                     'jenis_kelamin' => match ($a->jenis_kelamin) { 'L' => 'Laki-laki', 'P' => 'Perempuan', default => '-' },
-                    'kurang' => $a->dataBelumLengkap(),
+                    'kurang' => $this->dataBelumLengkap($a, $penduduk->keluarga),
                     'pekerjaan' => $a->pekerjaan ?? '-',
                     'agama' => $a->agama ?? '-',
                     'status_perkawinan' => $a->status_perkawinan ?? '-',
@@ -116,8 +116,8 @@ class SuratController extends Controller
             $pemohon = $kandidat;
         }
 
-        // Surat pengantar memuat NIK dan data diri: wajib lengkap sebelum mengajukan.
-        $kurang = $pemohon->dataBelumLengkap();
+        // Surat pengantar memuat NIK, data diri, dan alamat sesuai KK: wajib lengkap sebelum mengajukan.
+        $kurang = $this->dataBelumLengkap($pemohon, $penduduk->keluarga);
         if ($kurang !== []) {
             return back()->withInput()->withErrors([
                 'pemohon_id' => 'Data diri ' . $pemohon->nama_lengkap . ' belum lengkap (' . implode(', ', $kurang)
@@ -169,6 +169,21 @@ class SuratController extends Controller
      * Menyaring isian tambahan: hanya field yang terdaftar di config untuk
      * jenis surat tsb, dan hanya nilai yang terisi. Mencegah data liar masuk.
      */
+    /**
+     * Data yang harus lengkap sebelum surat diajukan: data diri pemohon dan alamat sesuai KK.
+     *
+     * @return array<int, string>
+     */
+    private function dataBelumLengkap(Penduduk $pemohon, ?\App\Models\Keluarga $keluarga): array
+    {
+        $kurang = $pemohon->dataBelumLengkap();
+        if ($keluarga && blank($keluarga->alamat)) {
+            $kurang[] = 'Alamat sesuai KK';
+        }
+
+        return $kurang;
+    }
+
     private function bersihkanDataTambahan(string $tipeSurat, array $input): array
     {
         $fields = config("surat.jenis.{$tipeSurat}.fields", []);

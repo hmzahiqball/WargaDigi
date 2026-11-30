@@ -68,7 +68,14 @@
                 <dt class="col-sm-3">Kepala Keluarga</dt>
                 <dd class="col-sm-9">{{ $keluarga->kepalaKeluarga?->nama_lengkap ?? '-' }}</dd>
                 <dt class="col-sm-3">Alamat (sesuai KK)</dt>
-                <dd class="col-sm-9">{{ $alamatLengkap ?: '-' }}</dd>
+                <dd class="col-sm-9">
+                    @if(filled($keluarga->alamat))
+                        {{ $alamatLengkap }}
+                    @else
+                        <span class="badge rounded-pill text-bg-warning" data-testid="alamat-kk-belum-diisi">Belum diisi</span>
+                        <span class="small text-muted ms-1">Lengkapi lewat <strong>Ajukan Perubahan KK</strong>. Alamat ini wajib sebelum mengajukan surat.</span>
+                    @endif
+                </dd>
                 <dt class="col-sm-3">Alamat Domisili</dt>
                 <dd class="col-sm-9">{{ $keluarga->alamat_domisili ?: '-' }}</dd>
                 <dt class="col-sm-3">Status KK</dt>

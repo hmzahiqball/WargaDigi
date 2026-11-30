@@ -200,7 +200,7 @@ class RtController extends Controller
                 'id' => $item->id,
                 'nama_pemohon' => $p->nama_lengkap ?? 'Tidak Diketahui',
                 'nik' => $p->nik ?? '-',
-                'alamat' => $k->alamat ?? '-',
+                'alamat' => $k->alamat ?: ($k->alamat_domisili ?: '-'),
                 'tipe_surat' => $item->tipe_surat,
                 'tanggal_pengajuan' => $item->created_at->format('d M Y'),
                 'status' => $item->status,

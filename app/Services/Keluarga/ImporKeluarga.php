@@ -9,13 +9,17 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Cell\DataValidation;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 
 /**
  * Import data KK dari Excel oleh Ketua RT: satu baris = satu KK.
- * Kolom: No KK, Nama Kepala Keluarga, Alamat, No WhatsApp.
+ * Kolom: No KK, Nama Kepala Keluarga, Alamat Domisili, No WhatsApp, Status Warga.
+ *
+ * Alamat dari file disimpan sebagai alamat domisili; alamat sesuai KK dilengkapi warga
+ * sendiri lewat Ajukan Perubahan KK.
  *
  * Alurnya dua langkah: pratinjau (baca + periksa, hasil disimpan sementara di cache per
  * pengguna) lalu simpan (hanya baris valid, diperiksa ulang). Data lain (NIK, TTL, dll.)
@@ -25,7 +29,10 @@ class ImporKeluarga
 {
     public const MAKS_BARIS = 500;
 
-    public const KOLOM = ['No KK', 'Nama Kepala Keluarga', 'Alamat', 'No WhatsApp'];
+    public const KOLOM = ['No KK', 'Nama Kepala Keluarga', 'Alamat Domisili', 'No WhatsApp', 'Status Warga'];
+
+    /** Pilihan kolom Status Warga di Excel -> nilai status_warga di database. */
+    public const STATUS_WARGA = ['Tetap' => 'tetap', 'Tidak Tetap' => 'tidak_tetap'];
 
     /** Masa simpan hasil pratinjau dan hasil impor (link aktivasi) di cache. */
     private const MENIT_CACHE = 30;
@@ -38,7 +45,7 @@ class ImporKeluarga
         $ss = new Spreadsheet;
         $sheet = $ss->getActiveSheet()->setTitle('Data KK');
         $sheet->fromArray(self::KOLOM, null, 'A1');
-        $sheet->getStyle('A1:D1')->getFont()->setBold(true);
+        $sheet->getStyle('A1:E1')->getFont()->setBold(true);
         $sheet->getStyle('A2:A1000')->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_TEXT);
         $sheet->getStyle('D2:D1000')->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_TEXT);
         // Satu baris contoh agar format jelas; baris ini dihapus pengguna sebelum mengunggah.
@@ -46,7 +53,24 @@ class ImporKeluarga
         $sheet->setCellValue('B2', 'Contoh: Nama Kepala Keluarga');
         $sheet->setCellValue('C2', 'Contoh: Jl. Melati No. 1');
         $sheet->setCellValueExplicit('D2', '081200000000', DataType::TYPE_STRING);
-        foreach (['A' => 22, 'B' => 32, 'C' => 40, 'D' => 18] as $kolom => $lebar) {
+        $sheet->setCellValue('E2', 'Tetap');
+
+        // Kolom Status Warga berupa pilihan (dropdown) Tetap / Tidak Tetap.
+        $pilihan = new DataValidation;
+        $pilihan->setType(DataValidation::TYPE_LIST)
+            ->setErrorStyle(DataValidation::STYLE_STOP)
+            ->setAllowBlank(false)
+            ->setShowDropDown(true)
+            ->setShowErrorMessage(true)
+            ->setErrorTitle('Status Warga')
+            ->setError('Pilih Tetap atau Tidak Tetap.')
+            ->setShowInputMessage(true)
+            ->setPromptTitle('Status Warga')
+            ->setPrompt('Tetap = warga tetap RW ini. Tidak Tetap = pendatang/kontrak.')
+            ->setFormula1('"'.implode(',', array_keys(self::STATUS_WARGA)).'"');
+        $sheet->setDataValidation('E2:E1000', $pilihan);
+
+        foreach (['A' => 22, 'B' => 32, 'C' => 40, 'D' => 18, 'E' => 16] as $kolom => $lebar) {
             $sheet->getColumnDimension($kolom)->setWidth($lebar);
         }
         $petunjuk = $ss->createSheet()->setTitle('Petunjuk');
@@ -54,10 +78,11 @@ class ImporKeluarga
             ['Petunjuk pengisian'],
             ['1. Satu baris untuk satu Kartu Keluarga (KK). Hapus baris contoh sebelum mengunggah.'],
             ['2. No KK wajib 16 digit angka dan belum terdaftar.'],
-            ['3. Nama kepala keluarga dan alamat wajib diisi.'],
+            ['3. Nama kepala keluarga dan alamat domisili (tempat tinggal sekarang) wajib diisi. Alamat sesuai KK dilengkapi warga sendiri.'],
             ['4. No WhatsApp wajib, dipakai pemegang akun untuk masuk. Satu nomor hanya untuk satu KK.'],
-            ['5. NIK, tanggal lahir, dan data lain dilengkapi warga sendiri setelah akunnya aktif.'],
-            ['6. Maksimal '.self::MAKS_BARIS.' baris per file.'],
+            ['5. Status Warga wajib dipilih dari daftar: Tetap atau Tidak Tetap.'],
+            ['6. NIK, alamat sesuai KK, tanggal lahir, dan data lain dilengkapi warga sendiri setelah akunnya aktif.'],
+            ['7. Maksimal '.self::MAKS_BARIS.' baris per file.'],
         ], null, 'A1');
         $petunjuk->getColumnDimension('A')->setWidth(95);
         $ss->setActiveSheetIndex(0);
@@ -106,7 +131,7 @@ class ImporKeluarga
 
         $calon = collect($data['baris'])->where('valid', true)->values();
         // Periksa ulang terhadap database terkini (pratinjau bisa berumur beberapa menit).
-        $ulang = collect($this->periksa($calon->map(fn ($b) => [$b['nomor'], $b['no_kk'], $b['nama'], $b['alamat'], $b['no_wa']])->all(), $rtId));
+        $ulang = collect($this->periksa($calon->map(fn ($b) => [$b['nomor'], $b['no_kk'], $b['nama'], $b['alamat'], $b['no_wa'], $b['status_label']])->all(), $rtId));
 
         $disimpan = [];
         $dilewati = [];
@@ -118,9 +143,10 @@ class ImporKeluarga
             }
             try {
                 $hasil = $this->pendaftaran->daftarkan(
-                    ['no_kk' => $b['no_kk'], 'alamat' => $b['alamat'], 'no_wa' => $b['no_wa']],
-                    [['nama_lengkap' => $b['nama'], 'no_wa' => $b['no_wa'], 'status_hubungan_keluarga' => 'Kepala Keluarga']],
-                    0, $rtId, 'tetap'
+                    // Alamat dari file = alamat domisili; alamat sesuai KK dilengkapi warga.
+                    ['no_kk' => $b['no_kk'], 'alamat' => null, 'alamat_domisili' => $b['alamat'], 'no_wa' => $b['no_wa']],
+                    [['nama_lengkap' => $b['nama'], 'no_wa' => $b['no_wa'], 'alamat_domisili' => $b['alamat'], 'status_hubungan_keluarga' => 'Kepala Keluarga']],
+                    0, $rtId, $b['status_warga']
                 );
                 $disimpan[] = [
                     'nama' => $b['nama'],
@@ -150,9 +176,9 @@ class ImporKeluarga
     }
 
     /**
-     * Baca baris data (tanpa header) sebagai teks: [nomor baris, no_kk, nama, alamat, no_wa].
+     * Baca baris data (tanpa header) sebagai teks: [nomor baris, no_kk, nama, alamat domisili, no_wa, status].
      *
-     * @return array<int, array{0:int,1:string,2:string,3:string,4:string}>
+     * @return array<int, array{0:int,1:string,2:string,3:string,4:string,5:string}>
      */
     public function baca(UploadedFile $file): array
     {
@@ -163,7 +189,7 @@ class ImporKeluarga
         $hasil = [];
         foreach ($sheet->getRowIterator(2) as $row) {
             $nilai = [];
-            foreach (['A', 'B', 'C', 'D'] as $kolom) {
+            foreach (['A', 'B', 'C', 'D', 'E'] as $kolom) {
                 $sel = $sheet->getCell($kolom.$row->getRowIndex());
                 $v = $sel->getValue();
                 // Angka besar dari Excel (mis. 3.217E+15) diubah ke teks tanpa notasi ilmiah.
@@ -187,7 +213,7 @@ class ImporKeluarga
     /**
      * Periksa baris: format, isian wajib, ganda di file, dan sudah terdaftar di database.
      *
-     * @param  array<int, array{0:int,1:string,2:string,3:string,4:string}>  $baris
+     * @param  array<int, array{0:int,1:string,2:string,3:string,4:string,5?:string}>  $baris
      * @return array<int, array<string, mixed>>
      */
     public function periksa(array $baris, string $rtId): array
@@ -202,10 +228,12 @@ class ImporKeluarga
         $kkDiFile = [];
         $waDiFile = [];
         $hasil = [];
-        foreach ($baris as $i => [$nomor, $kk, $nama, $alamat, $wa]) {
+        foreach ($baris as $i => $b) {
+            [$nomor, $kk, $nama, $alamat, $wa] = $b;
+            $status = $b[5] ?? '';
             $error = [];
             if ($i >= self::MAKS_BARIS) {
-                $hasil[] = ['nomor' => $nomor, 'no_kk' => $kk, 'nama' => $nama, 'alamat' => $alamat, 'no_wa' => $wa, 'valid' => false,
+                $hasil[] = ['nomor' => $nomor, 'no_kk' => $kk, 'nama' => $nama, 'alamat' => $alamat, 'no_wa' => $wa, 'status_label' => $status, 'status_warga' => null, 'valid' => false,
                     'error' => ['Melebihi batas '.self::MAKS_BARIS.' baris per file. Pecah menjadi beberapa file.']];
                 break;
             }
@@ -230,9 +258,16 @@ class ImporKeluarga
 
             $alamat = preg_replace('/\s+/', ' ', $alamat);
             if ($alamat === '') {
-                $error[] = 'Alamat wajib diisi.';
+                $error[] = 'Alamat domisili wajib diisi.';
             } elseif (mb_strlen($alamat) > 255) {
-                $error[] = 'Alamat maksimal 255 karakter.';
+                $error[] = 'Alamat domisili maksimal 255 karakter.';
+            }
+
+            [$statusLabel, $statusWarga] = self::statusWarga($status);
+            if ($status === '') {
+                $error[] = 'Status Warga wajib dipilih (Tetap atau Tidak Tetap).';
+            } elseif ($statusWarga === null) {
+                $error[] = 'Status Warga harus Tetap atau Tidak Tetap.';
             }
 
             $waBersih = self::normalisasiWa($wa);
@@ -256,12 +291,32 @@ class ImporKeluarga
                 'nama' => $nama,
                 'alamat' => $alamat,
                 'no_wa' => $waBersih !== '' ? $waBersih : $wa,
+                'status_label' => $statusLabel ?? $status,
+                'status_warga' => $statusWarga,
                 'valid' => $error === [],
                 'error' => $error,
             ];
         }
 
         return $hasil;
+    }
+
+    /**
+     * Teks Status Warga dari Excel -> [label, nilai database]; nilai null bila tidak dikenali.
+     * Menerima variasi penulisan: "tetap", "TIDAK TETAP", "tidak_tetap", "Tidak tetap".
+     *
+     * @return array{0: ?string, 1: ?string}
+     */
+    public static function statusWarga(string $teks): array
+    {
+        $kunci = strtolower(trim(preg_replace('/[\s_]+/', ' ', $teks)));
+        foreach (self::STATUS_WARGA as $label => $nilai) {
+            if ($kunci === strtolower($label)) {
+                return [$label, $nilai];
+            }
+        }
+
+        return [null, null];
     }
 
     /** Nomor WA ke format 08xxxx (sama dengan cara login mencocokkan nomor). */

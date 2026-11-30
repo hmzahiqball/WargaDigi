@@ -98,7 +98,7 @@
         </tr>
         <tr>
             <th>Alamat / Blok</th>
-            <td>{{ $pembayaran->keluarga->alamat }}</td>
+            <td>{{ $pembayaran->keluarga->alamat ?: $pembayaran->keluarga->alamat_domisili }}</td>
         </tr>
     </table>
 

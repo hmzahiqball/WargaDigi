@@ -7,9 +7,11 @@ use App\Models\MasterRt;
 use App\Models\Penduduk;
 use App\Models\PengajuanSurat;
 use App\Models\User;
+use App\Services\Keluarga\ImporKeluarga;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Cell\DataValidation;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Spatie\Permission\Models\Role;
@@ -49,13 +51,15 @@ class ImporKeluargaTest extends TestCase
     {
         $ss = new Spreadsheet;
         $sheet = $ss->getActiveSheet();
-        $sheet->fromArray(['No KK', 'Nama Kepala Keluarga', 'Alamat', 'No WhatsApp'], null, 'A1');
+        $sheet->fromArray(['No KK', 'Nama Kepala Keluarga', 'Alamat Domisili', 'No WhatsApp', 'Status Warga'], null, 'A1');
         foreach ($baris as $i => $b) {
             $r = $i + 2;
             $sheet->setCellValueExplicit("A{$r}", $b[0], DataType::TYPE_STRING);
             $sheet->setCellValue("B{$r}", $b[1]);
             $sheet->setCellValue("C{$r}", $b[2]);
             $sheet->setCellValueExplicit("D{$r}", $b[3], DataType::TYPE_STRING);
+            // Kolom Status Warga; bawaan "Tetap" bila tidak disebut pada data uji.
+            $sheet->setCellValue("E{$r}", $b[4] ?? 'Tetap');
         }
         $path = tempnam(sys_get_temp_dir(), 'kk').'.xlsx';
         (new Xlsx($ss))->save($path);
@@ -78,6 +82,13 @@ class ImporKeluargaTest extends TestCase
     {
         $this->actingAs($this->ketuaRt())->get(route('rt.keluarga.impor.template'))
             ->assertOk()->assertDownload('template-import-kk.xlsx');
+
+        // Kolom Status Warga berupa dropdown Tetap / Tidak Tetap.
+        $sheet = app(ImporKeluarga::class)->template()->getSheet(0);
+        $this->assertSame(['No KK', 'Nama Kepala Keluarga', 'Alamat Domisili', 'No WhatsApp', 'Status Warga'], $sheet->rangeToArray('A1:E1')[0]);
+        $validasi = $sheet->getCell('E5')->getDataValidation();
+        $this->assertSame(DataValidation::TYPE_LIST, $validasi->getType());
+        $this->assertSame('"Tetap,Tidak Tetap"', $validasi->getFormula1());
     }
 
     public function test_pratinjau_memeriksa_setiap_baris(): void
@@ -89,14 +100,17 @@ class ImporKeluargaTest extends TestCase
             ['12345', 'KK Pendek', 'Jl. Melati 3', '081211110003'],
             ['3217000000000001', 'KK Ganda', 'Jl. Melati 4', '081211110004'],
             ['3217000000000005', '', '', '+62 812-9999-0000'],
+            ['3217000000000007', 'Status Kosong', 'Jl. Melati 7', '081211110007', ''],
+            ['3217000000000008', 'Status Salah', 'Jl. Melati 8', '081211110008', 'Kontrak'],
+            ['3217000000000009', 'Pendatang', 'Jl. Melati 9', '081211110009', 'tidak tetap'],
         ]);
 
         $res = $this->actingAs($this->ketuaRt())->post(route('rt.keluarga.impor.pratinjau'), ['file' => $file])
             ->assertOk()->assertSee('data-testid="pratinjau-impor"', false);
         $p = $res->viewData('pratinjau');
 
-        $this->assertSame(1, $p['valid']);
-        $this->assertSame(4, $p['error']);
+        $this->assertSame(2, $p['valid']);
+        $this->assertSame(6, $p['error']);
         $baris = collect($p['baris'])->keyBy('nomor');
         $this->assertTrue($baris[2]['valid']);
         $this->assertSame('081211110001', $baris[2]['no_wa']);
@@ -105,6 +119,12 @@ class ImporKeluargaTest extends TestCase
         $this->assertStringContainsString('ganda dengan baris 2', $baris[5]['error'][0]);
         $this->assertContains('Nama kepala keluarga wajib diisi.', $baris[6]['error']);
         $this->assertContains('No WhatsApp sudah dipakai KK lain.', $baris[6]['error']);
+        $this->assertContains('Alamat domisili wajib diisi.', $baris[6]['error']);
+        $this->assertContains('Status Warga wajib dipilih (Tetap atau Tidak Tetap).', $baris[7]['error']);
+        $this->assertContains('Status Warga harus Tetap atau Tidak Tetap.', $baris[8]['error']);
+        $this->assertTrue($baris[9]['valid']);
+        $this->assertSame('Tidak Tetap', $baris[9]['status_label']);
+        $this->assertSame('tidak_tetap', $baris[9]['status_warga']);
         $this->assertSame(1, Keluarga::count(), 'Pratinjau tidak menyimpan apa pun.');
     }
 
@@ -113,7 +133,7 @@ class ImporKeluargaTest extends TestCase
         $ketua = $this->ketuaRt();
         $p = $this->actingAs($ketua)->post(route('rt.keluarga.impor.pratinjau'), ['file' => $this->fileExcel([
             ['3217000000000001', 'Ahmad Baru', 'Jl. Melati 1', '081211110001'],
-            ['3217000000000002', 'Siti Baru', 'Jl. Melati 2', '081211110002'],
+            ['3217000000000002', 'Siti Baru', 'Jl. Melati 2', '081211110002', 'Tidak Tetap'],
             ['salah', 'Baris Salah', 'Jl. Melati 3', '081211110003'],
         ])])->viewData('pratinjau');
 
@@ -127,6 +147,14 @@ class ImporKeluargaTest extends TestCase
         $kk = Keluarga::where('no_kk', '3217000000000001')->firstOrFail();
         $this->assertSame($this->rt->id, $kk->rt_id);
         $this->assertSame('081211110001', $kk->no_wa);
+        // Alamat dari file = alamat domisili; alamat sesuai KK dikosongkan untuk dilengkapi warga.
+        $this->assertSame('Jl. Melati 1', $kk->alamat_domisili);
+        $this->assertNull($kk->alamat);
+        $this->assertSame('tetap', $kk->status_warga);
+        $kk2 = Keluarga::where('no_kk', '3217000000000002')->firstOrFail();
+        $this->assertSame('tidak_tetap', $kk2->status_warga);
+        $this->assertSame('tidak_tetap', $kk2->kepalaKeluarga->status_warga);
+        $this->assertSame('Jl. Melati 2', $kk2->kepalaKeluarga->alamat_domisili);
         $kepala = $kk->kepalaKeluarga;
         $this->assertSame('Ahmad Baru', $kepala->nama_lengkap);
         $this->assertNull($kepala->nik);
@@ -148,7 +176,8 @@ class ImporKeluargaTest extends TestCase
         // Profil keluarga dan halaman surat warga tetap terbuka walau NIK kosong.
         $akun->forceFill(['status_akun' => 'Active'])->save();
         $this->actingAs($akun)->get(route('warga.keluarga.index'))->assertOk()
-            ->assertSee('Ahmad Baru')->assertSee('Belum diisi')->assertSee('data-testid="badge-data-belum-lengkap"', false);
+            ->assertSee('Ahmad Baru')->assertSee('Belum diisi')->assertSee('data-testid="badge-data-belum-lengkap"', false)
+            ->assertSee('data-testid="alamat-kk-belum-diisi"', false)->assertSee('Jl. Melati 1');
         $this->actingAs($akun)->get(route('warga.surat.index'))->assertOk()->assertSee('data-testid="pemohon-belum-lengkap"', false);
 
         // Kunci pratinjau sekali pakai.
@@ -234,6 +263,26 @@ class ImporKeluargaTest extends TestCase
         ])->assertSessionHasErrors('pemohon_id');
         $this->assertDatabaseCount('pengajuan_surat', 0);
         $this->assertStringContainsString('NIK', session('errors')->first('pemohon_id'));
+    }
+
+    public function test_surat_ditolak_bila_alamat_kk_belum_diisi(): void
+    {
+        $k = $this->keluargaTerdaftar('3217000000000071', '081200000071', '3217000000000771');
+        $k->update(['alamat' => null, 'alamat_domisili' => 'Jl. Domisili 7']);
+        $k->kepalaKeluarga->update([
+            'jenis_kelamin' => 'L', 'tempat_lahir' => 'Bandung', 'tanggal_lahir' => '1980-01-01',
+            'agama' => 'Islam', 'pekerjaan' => 'Wiraswasta', 'status_perkawinan' => 'Kawin',
+        ]);
+        $akun = User::create(['username' => 'warga_alamat', 'role' => 'Warga', 'status_akun' => 'Active', 'password' => 'password123', 'penduduk_id' => $k->kepalaKeluarga->id]);
+        $akun->syncRoles(['Warga']);
+
+        $this->assertTrue($k->kepalaKeluarga->fresh()->isDataLengkap());
+        $this->actingAs($akun)->post(route('warga.surat.store'), [
+            'tipe_surat' => PengajuanSurat::TIPE_SURAT[0],
+            'pernyataan' => '1',
+        ])->assertSessionHasErrors('pemohon_id');
+        $this->assertStringContainsString('Alamat sesuai KK', session('errors')->first('pemohon_id'));
+        $this->assertDatabaseCount('pengajuan_surat', 0);
     }
 
     public function test_rt_menambah_keluarga_tanpa_nik_dan_tanpa_upload(): void

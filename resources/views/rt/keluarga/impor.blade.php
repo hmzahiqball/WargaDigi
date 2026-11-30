@@ -34,7 +34,7 @@
                     <h5 class="fw-bold mb-1">{{ count($hasil['disimpan']) }} KK berhasil didaftarkan</h5>
                     <p class="text-muted small mb-0">
                         Bagikan link aktivasi ke nomor WhatsApp masing-masing. Pemegang akun membuat username dan password sendiri,
-                        lalu melengkapi NIK dan data diri di menu Profil Keluarga.
+                        lalu melengkapi NIK, data diri, dan alamat sesuai KK di menu Profil Keluarga.
                         @if(count($hasil['dilewati'])) <strong class="text-danger">{{ count($hasil['dilewati']) }} baris dilewati</strong> (lihat di bawah). @endif
                     </p>
                 </div>
@@ -105,7 +105,7 @@
             <div class="table-responsive" style="max-height: 60vh;">
                 <table class="table table-sm align-middle mb-0">
                     <thead class="table-light" style="position: sticky; top: 0;">
-                        <tr><th>Baris</th><th>No KK</th><th>Kepala Keluarga</th><th>Alamat</th><th>No WhatsApp</th><th>Status</th></tr>
+                        <tr><th>Baris</th><th>No KK</th><th>Kepala Keluarga</th><th>Alamat Domisili</th><th>No WhatsApp</th><th>Status Warga</th><th>Pemeriksaan</th></tr>
                     </thead>
                     <tbody>
                         @foreach($pratinjau['baris'] as $b)
@@ -115,6 +115,7 @@
                                 <td>{{ $b['nama'] }}</td>
                                 <td class="small">{{ $b['alamat'] }}</td>
                                 <td class="small">{{ $b['no_wa'] }}</td>
+                                <td class="small">{{ $b['status_label'] ?: '-' }}</td>
                                 <td class="small">
                                     @if($b['valid'])
                                         <span class="text-success fw-semibold"><i class="bi bi-check-circle me-1"></i>Siap</span>
@@ -148,12 +149,12 @@
                     <h5 class="fw-bold mb-3"><i class="bi bi-list-ol me-2 text-success"></i>Langkah</h5>
                     <ol class="small ps-3 mb-3">
                         <li class="mb-2"><strong>Unduh template</strong>, lalu isi satu baris untuk satu KK.</li>
-                        <li class="mb-2">Kolom: <strong>No KK</strong> (16 digit), <strong>Nama Kepala Keluarga</strong>, <strong>Alamat</strong>, dan <strong>No WhatsApp</strong>.</li>
+                        <li class="mb-2">Kolom: <strong>No KK</strong> (16 digit), <strong>Nama Kepala Keluarga</strong>, <strong>Alamat Domisili</strong> (tempat tinggal sekarang), <strong>No WhatsApp</strong>, dan <strong>Status Warga</strong> (pilih Tetap atau Tidak Tetap).</li>
                         <li class="mb-2"><strong>Unggah file</strong> dan periksa pratinjaunya. Baris bermasalah tidak ikut disimpan.</li>
                         <li><strong>Bagikan link aktivasi</strong> ke WhatsApp masing-masing pemegang akun.</li>
                     </ol>
                     <p class="small text-muted mb-3">
-                        NIK, tanggal lahir, dan data diri lain tidak perlu diisi di sini. Warga melengkapinya sendiri dari Profil Keluarga.
+                        NIK, alamat sesuai KK, tanggal lahir, dan data diri lain tidak perlu diisi di sini. Warga melengkapinya sendiri dari Profil Keluarga.
                         Data diri wajib lengkap sebelum warga mengajukan surat.
                     </p>
                     <a href="{{ route('rt.keluarga.impor.template') }}" class="btn btn-outline-success" style="border-radius:0.5rem;" data-testid="unduh-template-impor">
