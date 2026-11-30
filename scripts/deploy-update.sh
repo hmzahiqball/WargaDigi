@@ -384,8 +384,9 @@ esac
 echo "    Pusat Bantuan      : ${JUMLAH_PANDUAN:-belum termuat (dimuat saat dibuka)}"
 if [ "$RESET_DEMO" = "1" ]; then
     echo "    Akun demo: superadmin, adminrw21, pimpinan, opkontenrw21, opkeuanganrw21, dkm, ketuart01rw21,"
-    echo "               opkontenrt01rw21, opkeuanganrt01rw21, opkonten_3, operator_rt3, budisampurno, budisantoso"
-    echo "               (password semua: 'password')"
+    echo "               opkontenrt01rw21, opkeuanganrt01rw21, opkonten_3, operator_rt3, budisampurno"
+    echo "    Uji coba : sitiaminah, dedimulyadi, sitirahma, ahmadzaki, andisaputra, dewisartika"
+    echo "               (password semua: 'password'; budisantoso: 'warga_pass')"
 else
     echo "    Catatan  : atur Pengaturan Halaman Utama lewat menu Admin Aplikasi bila belum."
 fi
