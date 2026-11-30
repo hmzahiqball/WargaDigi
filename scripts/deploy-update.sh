@@ -9,7 +9,8 @@
 #   4. Build image baru (container lama tetap melayani selama build).
 #   5. Jalankan container baru (migrasi otomatis lewat entrypoint), tunggu sampai sehat.
 #   6. Pulihkan foto agenda/galeri (tidak tersimpan di volume Docker).
-#   7. (Opsional --reset-demo) hapus semua data lalu isi data demo terbaru.
+#   7. (Opsional --reset-demo) hapus semua data lalu isi data demo terbaru;
+#      (opsional --reset-kosong) hapus semua data, sisakan data master + akun superadmin.
 #   8. Siapkan notifikasi browser (kunci VAPID dibuat bila belum ada, notif_push dinyalakan),
 #      OCR KK/KTP (API key OCR.space di .env.docker), dan muat isi Pusat Bantuan.
 #   9. Cek halaman utama. Bila gagal: rollback otomatis (kode + database + foto).
@@ -19,6 +20,7 @@
 # Pemakaian (dari root project, mis. ~/WargaDigi):
 #   sudo bash scripts/deploy-update.sh                 # update biasa, data dipertahankan
 #   sudo bash scripts/deploy-update.sh --reset-demo    # update + reset ke data demo (HAPUS SEMUA DATA)
+#   sudo bash scripts/deploy-update.sh --reset-kosong  # update + database kosong, hanya superadmin (HAPUS SEMUA DATA)
 #   Opsi lain:
 #     --yes               tanpa konfirmasi/pertanyaan
 #     --branch <nama>     branch sumber (default main)
@@ -45,7 +47,8 @@ trap 'rm -f "$0"' EXIT
 ENV_FILE=".env.docker"
 COMPOSE_FILE="docker-compose.prod.yml"
 BRANCH="main"
-RESET_DEMO=0
+RESET_DEMO=0       # 1 = migrate:fresh lalu jalankan $SEEDER_RESET
+SEEDER_RESET="DemoSeeder"
 ASSUME_YES=0
 OCR_KEY_BARU=""
 NO_OCR=0
@@ -60,13 +63,14 @@ die()  { printf "\033[1;31m[ERROR]\033[0m %s\n" "$1"; exit 1; }
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --reset-demo) RESET_DEMO=1 ;;
+        --reset-demo) RESET_DEMO=1; SEEDER_RESET="DemoSeeder" ;;
+        --reset-kosong) RESET_DEMO=1; SEEDER_RESET="MasterSeeder" ;;
         --yes|-y)     ASSUME_YES=1 ;;
         --branch)     shift; BRANCH="${1:?--branch butuh nama branch}" ;;
         --ocr-key)    shift; OCR_KEY_BARU="${1:?--ocr-key butuh API key}" ;;
         --no-ocr)     NO_OCR=1 ;;
         --no-push)    NO_PUSH=1 ;;
-        -h|--help)    sed -n '2,33p' "$0"; exit 0 ;;
+        -h|--help)    sed -n '2,35p' "$0"; exit 0 ;;
         *)            die "Opsi tidak dikenal: $1 (lihat --help)" ;;
     esac
     shift
@@ -146,7 +150,11 @@ if [ "$COMMIT_LAMA" = "$COMMIT_BARU" ]; then
 fi
 
 if [ "$RESET_DEMO" = "1" ]; then
-    warn "MODE --reset-demo: SEMUA DATA di database akan DIHAPUS lalu diganti data demo (password akun: 'password', budisantoso: 'warga_pass')."
+    if [ "$SEEDER_RESET" = "MasterSeeder" ]; then
+        warn "MODE --reset-kosong: SEMUA DATA di database akan DIHAPUS. Yang tersisa hanya data master (wilayah, RT, kategori, pengaturan) dan akun superadmin (password: 'password', segera ganti)."
+    else
+        warn "MODE --reset-demo: SEMUA DATA di database akan DIHAPUS lalu diganti data demo (password akun: 'password', budisantoso: 'warga_pass')."
+    fi
     if [ "$ASSUME_YES" != "1" ]; then
         read -r -p "Ketik RESET untuk melanjutkan: " JAWAB
         [ "$JAWAB" = "RESET" ] || die "Dibatalkan."
@@ -332,13 +340,13 @@ fi
 
 # ------------------------------------------------------------------ 7. Reset demo (opsional)
 if [ "$RESET_DEMO" = "1" ]; then
-    info "Reset database dan isi data demo terbaru..."
+    info "Reset database lalu isi $SEEDER_RESET..."
     "${DC[@]}" exec -T app php artisan migrate:fresh --force
-    "${DC[@]}" exec -T app php artisan db:seed --class=DemoSeeder --force
+    "${DC[@]}" exec -T app php artisan db:seed --class="$SEEDER_RESET" --force
     "${DC[@]}" exec -T app php artisan optimize:clear >/dev/null
     "${DC[@]}" exec -T app php artisan optimize >/dev/null
     "${DC[@]}" exec -T app chown -R www-data:www-data storage/app public/assets/images
-    ok "Data demo terpasang."
+    ok "Database di-reset ($SEEDER_RESET)."
     # Foto demo (agenda/galeri) juga hilang saat rebuild berikutnya; backup sekarang.
     "${DC[@]}" exec -T app tar -czf - public/assets/images > "$BACKUP_DIR/images-demo-$TGL.tar.gz"
 fi
@@ -363,7 +371,7 @@ JUMLAH_PANDUAN="$("${DC[@]}" exec -T app php artisan panduan:muat 2>/dev/null | 
 info "Cek halaman utama..."
 if ! cek_halaman; then
     if [ "$RESET_DEMO" = "1" ]; then
-        die "Ada halaman gagal setelah reset demo. Cek log: ${DC[*]} logs --tail=200 app"
+        die "Ada halaman gagal setelah reset. Cek log: ${DC[*]} logs --tail=200 app (data lama ada di backup $DB_BACKUP)"
     fi
     "${DC[@]}" logs --tail=60 app || true
     rollback
@@ -382,7 +390,10 @@ case "$STATUS_OCR" in
     *)        echo "    OCR KK/KTP         : ${STATUS_OCR:-tidak diketahui}" ;;
 esac
 echo "    Pusat Bantuan      : ${JUMLAH_PANDUAN:-belum termuat (dimuat saat dibuka)}"
-if [ "$RESET_DEMO" = "1" ]; then
+if [ "$RESET_DEMO" = "1" ] && [ "$SEEDER_RESET" = "MasterSeeder" ]; then
+    echo "    Akun     : hanya superadmin (password: 'password'). Segera ganti password setelah masuk."
+    echo "    Lanjut   : Admin Aplikasi menambah pengurus, Ketua RT mendata/Import KK warga."
+elif [ "$RESET_DEMO" = "1" ]; then
     echo "    Akun demo: superadmin, adminrw21, pimpinan, opkontenrw21, opkeuanganrw21, dkm, ketuart01rw21,"
     echo "               opkontenrt01rw21, opkeuanganrt01rw21, opkonten_3, operator_rt3, budisampurno"
     echo "    Uji coba : sitiaminah, dedimulyadi, sitirahma, ahmadzaki, andisaputra, dewisartika"
