@@ -25,13 +25,11 @@ class PejabatController extends Controller
         $aktifMap = Pejabat::with('penduduk')->aktif()->get()
             ->keyBy(fn ($p) => $p->jabatan . '|' . ($p->rt_id ?? ''));
 
-        // Daftar penduduk ringkas untuk pilihan di modal: [nik, nama, rt_id].
-        // Pejabat ditautkan lewat NIK, jadi hanya penduduk ber-NIK yang bisa dipilih.
+        // Daftar penduduk ringkas untuk pilihan di modal: [id, nama, rt_id, nik]. NIK boleh kosong.
         $penduduk = Penduduk::with('keluarga:id,rt_id')
-            ->whereNotNull('nik')
             ->orderBy('nama_lengkap')
-            ->get(['nik', 'nama_lengkap', 'keluarga_id'])
-            ->map(fn ($p) => [$p->nik, $p->nama_lengkap, optional($p->keluarga)->rt_id])
+            ->get(['id', 'nik', 'nama_lengkap', 'keluarga_id'])
+            ->map(fn ($p) => [$p->id, $p->nama_lengkap, optional($p->keluarga)->rt_id, $p->nik])
             ->values();
 
         return view('admin.pejabat', compact('rtList', 'aktifMap', 'penduduk'));
@@ -66,12 +64,16 @@ class PejabatController extends Controller
         $validated = $request->validate([
             'jabatan'          => ['required', Rule::in(array_keys(Pejabat::JABATAN))],
             'rt_id'            => ['nullable', 'required_if:jabatan,ketua_rt,sekretaris_rt,bendahara_rt', 'exists:master_rt,id'],
-            'penduduk_nik'     => ['required', 'string', 'size:16', 'exists:penduduk,nik'],
+            // penduduk_id dari form; penduduk_nik tetap diterima untuk klien lama.
+            'penduduk_id'      => ['nullable', 'required_without:penduduk_nik', 'uuid', 'exists:penduduk,id'],
+            'penduduk_nik'     => ['nullable', 'required_without:penduduk_id', 'string', 'size:16', 'exists:penduduk,nik'],
             'mulai_menjabat'   => ['required', 'date'],
             'selesai_menjabat' => ['nullable', 'date', 'after_or_equal:mulai_menjabat'],
         ], [
             'rt_id.required_if'              => 'RT wajib dipilih untuk jabatan tingkat RT.',
-            'penduduk_nik.required'          => 'Pilih penduduk terlebih dahulu.',
+            'penduduk_id.required_without'   => 'Pilih penduduk terlebih dahulu.',
+            'penduduk_id.exists'             => 'Penduduk tidak ditemukan.',
+            'penduduk_nik.required_without'  => 'Pilih penduduk terlebih dahulu.',
             'penduduk_nik.exists'            => 'Penduduk tidak ditemukan.',
             'mulai_menjabat.required'        => 'Tanggal mulai menjabat wajib diisi.',
             'selesai_menjabat.after_or_equal' => 'Tanggal selesai tidak boleh sebelum tanggal mulai.',
@@ -83,7 +85,7 @@ class PejabatController extends Controller
         Pejabat::buatBaru(
             $validated['jabatan'],
             $rtId,
-            $validated['penduduk_nik'],
+            $validated['penduduk_id'] ?? $validated['penduduk_nik'],
             $validated['mulai_menjabat'],
             $validated['selesai_menjabat'] ?? null,
             true

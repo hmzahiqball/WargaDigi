@@ -44,6 +44,7 @@ class Pejabat extends Model
     protected $fillable = [
         'jabatan',
         'rt_id',
+        'penduduk_id',
         'penduduk_nik',
         'mulai_menjabat',
         'selesai_menjabat',
@@ -61,7 +62,7 @@ class Pejabat extends Model
     {
         return LogOptions::defaults()
             ->useLogName('pejabat')
-            ->logOnly(['jabatan', 'rt_id', 'penduduk_nik', 'is_active', 'mulai_menjabat', 'selesai_menjabat'])
+            ->logOnly(['jabatan', 'rt_id', 'penduduk_id', 'penduduk_nik', 'is_active', 'mulai_menjabat', 'selesai_menjabat'])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs()
             ->setDescriptionForEvent(fn (string $eventName) => match ($eventName) {
@@ -72,9 +73,19 @@ class Pejabat extends Model
             });
     }
 
+    /** Penduduk pemegang jabatan (penghubung penduduk_id; NIK boleh kosong). */
     public function penduduk()
     {
-        return $this->belongsTo(Penduduk::class, 'penduduk_nik', 'nik');
+        return $this->belongsTo(Penduduk::class, 'penduduk_id');
+    }
+
+    /**
+     * Cari penduduk dari id (UUID) atau, untuk kode lama, dari NIK.
+     */
+    public static function cariPenduduk(string $penduduk): ?Penduduk
+    {
+        return Penduduk::whereKey($penduduk)->first()
+            ?? (preg_match('/^\d{16}$/', $penduduk) ? Penduduk::where('nik', $penduduk)->first() : null);
     }
 
     public function rt()
@@ -95,18 +106,25 @@ class Pejabat extends Model
      * jabatan+RT yang sama hanya DIUBAH flag-nya menjadi non-aktif — tanpa
      * menyentuh/menimpa tanggal selesai mereka.
      *
+     * $penduduk: id penduduk (UUID) atau NIK (kompatibilitas kode lama).
+     *
      * @return self baris pejabat yang baru dibuat.
      */
     public static function buatBaru(
         string $jabatan,
         ?string $rtId,
-        string $pendudukNik,
+        string $penduduk,
         ?string $mulai = null,
         ?string $selesai = null,
         bool $aktif = true,
         ?string $keterangan = null
     ): self {
-        return DB::transaction(function () use ($jabatan, $rtId, $pendudukNik, $mulai, $selesai, $aktif, $keterangan) {
+        $orang = static::cariPenduduk($penduduk);
+        if (! $orang) {
+            throw new \InvalidArgumentException('Penduduk untuk jabatan tidak ditemukan.');
+        }
+
+        return DB::transaction(function () use ($jabatan, $rtId, $orang, $mulai, $selesai, $aktif, $keterangan) {
             if ($aktif) {
                 // Nonaktifkan pejabat aktif lama (ubah status saja, tanpa isi tanggal selesai).
                 static::where('jabatan', $jabatan)
@@ -118,7 +136,8 @@ class Pejabat extends Model
             return static::create([
                 'jabatan' => $jabatan,
                 'rt_id' => $rtId,
-                'penduduk_nik' => $pendudukNik,
+                'penduduk_id' => $orang->id,
+                'penduduk_nik' => $orang->nik,
                 'mulai_menjabat' => $mulai,
                 'selesai_menjabat' => $selesai,
                 'is_active' => $aktif,
@@ -166,9 +185,9 @@ class Pejabat extends Model
      *
      * @return self baris pejabat aktif yang baru.
      */
-    public static function setAktif(string $jabatan, ?string $rtId, string $pendudukNik, ?string $mulai = null, ?string $keterangan = null): self
+    public static function setAktif(string $jabatan, ?string $rtId, string $penduduk, ?string $mulai = null, ?string $keterangan = null): self
     {
-        return static::buatBaru($jabatan, $rtId, $pendudukNik, $mulai ?: now()->toDateString(), null, true, $keterangan);
+        return static::buatBaru($jabatan, $rtId, $penduduk, $mulai ?: now()->toDateString(), null, true, $keterangan);
     }
 
     /**

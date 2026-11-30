@@ -1,15 +1,15 @@
 {{--
     Field form "Set Ketua RW/RT".
     Params:
-      $pendudukList : koleksi penduduk (punya nik, nama_lengkap)
+      $pendudukList : koleksi penduduk (punya id, nik, nama_lengkap)
       $selectId     : id unik untuk elemen select
 --}}
 <div class="mb-3">
     <label class="form-label small fw-semibold">Pilih Penduduk <span class="text-danger">*</span></label>
-    <select name="penduduk_nik" id="{{ $selectId }}" class="form-select admin-input" data-tomselect data-placeholder="Cari nama atau NIK..." required>
+    <select name="penduduk_id" id="{{ $selectId }}" class="form-select admin-input" data-tomselect data-placeholder="Cari nama atau NIK..." required>
         <option value="">— Pilih penduduk —</option>
         @foreach($pendudukList as $p)
-            <option value="{{ $p->nik }}" {{ old('penduduk_nik') === $p->nik ? 'selected' : '' }}>{{ $p->nama_lengkap }} — {{ $p->nik }}</option>
+            <option value="{{ $p->id }}" {{ old('penduduk_id') === $p->id ? 'selected' : '' }}>{{ $p->nama_lengkap }} — {{ $p->nik ?: 'NIK belum diisi' }}</option>
         @endforeach
     </select>
 </div>

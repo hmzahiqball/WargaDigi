@@ -15,10 +15,23 @@
     $kolom = ['ketua' => 'Ketua', 'sekretaris' => 'Sekretaris', 'bendahara' => 'Bendahara'];
 @endphp
 
-<div class="admin-page-header">
-    <h1>Kepengurusan (Pejabat)</h1>
-    <p class="text-muted">Tetapkan Ketua, Sekretaris, dan Bendahara dari data penduduk. Setiap pergantian tersimpan sebagai riwayat untuk pelacakan. Nama Bendahara dan Ketua dipakai pada laporan keuangan dan resi pembayaran.</p>
+<div class="admin-page-header d-flex justify-content-between align-items-start flex-wrap gap-2">
+    <div>
+        <h1>Kepengurusan (Pejabat)</h1>
+        <p class="text-muted">Tetapkan Ketua, Sekretaris, dan Bendahara dari data penduduk. Setiap pergantian tersimpan sebagai riwayat untuk pelacakan. Nama Bendahara dan Ketua dipakai pada laporan keuangan dan resi pembayaran.</p>
+    </div>
+    <a href="{{ route('rw.penduduk.impor') }}" class="btn btn-outline-success" style="border-radius: 0.5rem;" data-testid="btn-impor-penduduk-pejabat">
+        <i class="bi bi-file-earmark-arrow-up me-1"></i> Import Data Penduduk
+    </a>
 </div>
+
+@if($penduduk->isEmpty())
+    <div class="alert alert-warning border-0 shadow-sm mb-4" style="border-radius: 0.75rem;" data-testid="pejabat-belum-ada-penduduk">
+        <i class="bi bi-exclamation-triangle me-1"></i>
+        Belum ada data penduduk untuk dipilih sebagai pengurus.
+        <a href="{{ route('rw.penduduk.impor') }}" class="alert-link">Import data penduduk</a> lebih dulu.
+    </div>
+@endif
 
 @if($errors->any() && ! old('jabatan'))
     <div class="alert alert-danger mb-4" style="border-radius: 0.5rem;">
@@ -109,7 +122,7 @@
                 @endif
                 <div class="mb-3">
                     <label class="form-label small fw-semibold" for="setPenduduk">Pilih Penduduk <span class="text-danger">*</span></label>
-                    <select name="penduduk_nik" id="setPenduduk" class="form-select admin-input" required></select>
+                    <select name="penduduk_id" id="setPenduduk" class="form-select admin-input" required></select>
                 </div>
                 <div class="row g-3">
                     <div class="col-md-6">
@@ -151,11 +164,11 @@
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    const PENDUDUK = @json($penduduk);            // [nik, nama, rt_id]
+    const PENDUDUK = @json($penduduk);            // [id, nama, rt_id, nik]
     const URL_RIWAYAT = @json(route('admin.pejabat.riwayat'));
     const modalSet = document.getElementById('modalSetPejabat');
     const selPenduduk = document.getElementById('setPenduduk');
-    const oldNik = @json(old('penduduk_nik'));
+    const oldNik = @json(old('penduduk_id'));
 
     // Isi pilihan penduduk: untuk jabatan tingkat RT dibatasi pada warga RT itu.
     function isiPilihan(rtId, pilih) {
@@ -164,7 +177,7 @@ document.addEventListener('DOMContentLoaded', function () {
         PENDUDUK.filter(p => !rtId || p[2] === rtId).forEach(function (p) {
             const opt = document.createElement('option');
             opt.value = p[0];
-            opt.textContent = p[1] + ' - ' + p[0];
+            opt.textContent = p[1] + ' - ' + (p[3] || 'NIK belum diisi');
             if (pilih && pilih === p[0]) opt.selected = true;
             selPenduduk.appendChild(opt);
         });

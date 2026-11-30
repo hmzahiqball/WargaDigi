@@ -27,6 +27,8 @@ class PendudukController extends Controller
                 'routeKeluarga' => 'rw.keluarga.show',
                 'routePenduduk' => 'rw.penduduk.show',
                 'routeTambah'   => null,
+                // Import Penduduk hanya untuk Admin RW (Ketua RW cukup melihat).
+                'routeImpor'    => $request->user()->activeRole() === 'Admin RW' ? 'rw.penduduk.impor' : null,
                 'catatanExport' => 'Export mencakup penduduk seluruh RW (atau RT yang dipilih) dan mengikuti filter pencarian aktif.',
             ],
         ]);

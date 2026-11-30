@@ -15,7 +15,7 @@
 
 @php
     // Error yang berasal dari dalam modal tidak perlu ditampilkan lagi sebagai banner atas.
-    $errorDariModal = session('open_edit_user') || old('sumber') || old('username') || old('nik');
+    $errorDariModal = session('open_edit_user') || old('sumber') || old('username') || old('nik') || old('penduduk_id');
 @endphp
 @if($errors->any() && ! $errorDariModal)
     <div class="alert alert-danger mb-4" style="border-radius: 0.5rem;">
@@ -132,7 +132,7 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                 </div>
                 <div class="modal-body">
-                    @if($errors->any() && (old('sumber') || old('username') || old('nik')))
+                    @if($errors->any() && (old('sumber') || old('username') || old('nik') || old('penduduk_id')))
                         <div class="alert alert-danger small" style="border-radius: 0.5rem;">
                             <ul class="mb-0 ps-3">
                                 @foreach($errors->all() as $error)
@@ -160,17 +160,17 @@
                                     Semua penduduk sudah memiliki akun. Gunakan Edit Peran untuk menambahkan peran pengurus.
                                 </div>
                             @else
-                                <select name="nik" id="selectWargaNik" class="form-select admin-input" data-tomselect data-placeholder="Cari nama atau NIK...">
+                                <select name="penduduk_id" id="selectWargaNik" class="form-select admin-input" data-tomselect data-placeholder="Cari nama atau NIK...">
                                     <option value="">— Pilih warga —</option>
                                     @foreach($pendudukOptions as $p)
-                                        <option value="{{ $p['nik'] }}"
+                                        <option value="{{ $p['id'] }}"
                                             data-username-saran="{{ $p['username_saran'] }}"
-                                            {{ old('nik') === $p['nik'] ? 'selected' : '' }}>
-                                            {{ $p['nama_lengkap'] }} — {{ $p['nik'] }}{{ $p['rt'] ? ' (RT ' . $p['rt'] . ')' : '' }}
+                                            {{ old('penduduk_id') === $p['id'] ? 'selected' : '' }}>
+                                            {{ $p['nama_lengkap'] }} — {{ $p['nik'] ?: 'NIK belum diisi' }}{{ $p['rt'] ? ' (RT ' . $p['rt'] . ')' : '' }}{{ $p['akun_belum_aktif'] ? ' · akun warga belum aktif' : '' }}
                                         </option>
                                     @endforeach
                                 </select>
-                                <small class="text-muted">Hanya penduduk yang belum punya akun. Akun baru akan dibuat untuk warga terpilih.</small>
+                                <small class="text-muted">Penduduk yang belum punya akun, atau akun warganya belum diaktifkan. Untuk akun yang belum aktif, username dan password diganti isian ini dan peran Warga tetap ada.</small>
                             @endif
                         </div>
 
@@ -311,9 +311,9 @@
                     <div class="row g-2">
                         @foreach($roles as $role)
                             @php
-                                // Warga butuh tautan data penduduk; Ketua RT/RW butuh NIK (Kepengurusan ditautkan lewat NIK).
+                                // Warga, Ketua RT, dan Ketua RW butuh akun yang tertaut ke data penduduk.
                                 $butuhTautan = ($role === 'Warga' && empty($user->penduduk_id))
-                                    || (in_array($role, ['Ketua RT', 'Ketua RW'], true) && empty($user->nik));
+                                    || (in_array($role, ['Ketua RT', 'Ketua RW'], true) && empty($user->penduduk_id));
                                 $disabled = ($butuhTautan && ! in_array($role, $assigned, true));
                                 $keterangan = '';
                                 if ($role === 'Warga' && empty($user->penduduk_id)) { $keterangan = ' (butuh data penduduk)'; }
@@ -416,7 +416,7 @@
 
             if (mode === 'warga') {
                 clearErrors(modeWarga);
-                var nik = modeWarga.querySelector('[name="nik"]');
+                var nik = modeWarga.querySelector('[name="penduduk_id"]');
                 var uw  = modeWarga.querySelector('[name="username_warga"]');
                 var pw  = modeWarga.querySelector('[name="password_warga"]');
                 var cw  = modeWarga.querySelector('[name="password_warga_confirmation"]');
@@ -509,7 +509,7 @@
         });
 
         // Buka kembali modal "Buat Pengurus" bila error validasi berasal dari sana.
-        @if($errors->any() && (old('sumber') || old('username') || old('nik')))
+        @if($errors->any() && (old('sumber') || old('username') || old('nik') || old('penduduk_id')))
             var m = document.getElementById('modalBuatPengurus');
             if (m) new bootstrap.Modal(m).show();
         @endif

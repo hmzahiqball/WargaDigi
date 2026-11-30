@@ -165,15 +165,17 @@ class AdminController extends Controller
             $userRoles[$u->id] = $u->roleNames();
         }
 
-        // Opsi "Ambil dari warga": penduduk ber-NIK yang BELUM memiliki akun. Pengurus ditautkan
-        // ke Kepengurusan lewat NIK, jadi penduduk tanpa NIK perlu melengkapi NIK lebih dulu.
-        $pendudukOptions = \App\Models\Penduduk::with('keluarga.rt:id,kode_rt')
-            ->whereNotNull('nik')
-            ->whereDoesntHave('user')
+        // Opsi "Ambil dari warga": penduduk yang belum punya akun, atau akun warganya belum pernah
+        // diaktifkan (mis. kepala keluarga hasil import). NIK boleh kosong; akun dan Kepengurusan
+        // ditautkan lewat penduduk_id.
+        $pendudukOptions = \App\Models\Penduduk::with(['keluarga.rt:id,kode_rt', 'user:id,penduduk_id,status_akun'])
+            ->where(fn ($q) => $q->whereDoesntHave('user')->orWhereHas('user', fn ($u) => $u->where('status_akun', 'Unverified')))
             ->orderBy('nama_lengkap')
-            ->get(['nik', 'nama_lengkap', 'status_hubungan_keluarga', 'keluarga_id'])
+            ->get(['id', 'nik', 'nama_lengkap', 'status_hubungan_keluarga', 'keluarga_id'])
             ->map(fn ($p) => [
+                'id' => $p->id,
                 'nik' => $p->nik,
+                'akun_belum_aktif' => $p->user !== null,
                 'nama_lengkap' => $p->nama_lengkap,
                 // Tampilkan RT (bukan status hubungan keluarga).
                 'rt' => optional(optional($p->keluarga)->rt)->kode_rt,
@@ -327,7 +329,7 @@ class AdminController extends Controller
         $user->fill([
             'nik' => null,
             'username' => $validated['username'],
-            'role' => $roles[0],
+            'role' => collect($roles)->first(fn ($r) => $r !== 'Warga') ?? $roles[0],
             'password' => $validated['password'],
             'status_akun' => 'Active',
             'nik_verified_at' => now(),
@@ -351,14 +353,18 @@ class AdminController extends Controller
     protected function storePengurusDariWarga(Request $request)
     {
         $validated = $request->validate([
-            'nik'      => ['required', 'string', 'size:16', 'exists:penduduk,nik'],
+            // penduduk_id dari form; nik tetap diterima untuk klien lama.
+            'penduduk_id' => ['nullable', 'required_without:nik', 'uuid', 'exists:penduduk,id'],
+            'nik'      => ['nullable', 'required_without:penduduk_id', 'string', 'size:16', 'exists:penduduk,nik'],
             'username' => ['required', 'string', 'max:50', 'regex:/^[A-Za-z0-9._-]+$/', Rule::unique('users', 'username')],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'roles'    => ['required', 'array', 'min:1'],
             'roles.*'  => ['string', Rule::in($this->availableRoles())],
             'rt_id'    => ['nullable', 'uuid', Rule::exists('master_rt', 'id')],
         ], [
-            'nik.required'       => 'Pilih warga terlebih dahulu.',
+            'penduduk_id.required_without' => 'Pilih warga terlebih dahulu.',
+            'penduduk_id.exists' => 'Penduduk tidak ditemukan.',
+            'nik.required_without' => 'Pilih warga terlebih dahulu.',
             'nik.exists'         => 'Penduduk tidak ditemukan.',
             'username.required'  => 'Username wajib diisi.',
             'username.regex'     => 'Username hanya boleh huruf, angka, titik, garis bawah, atau strip.',
@@ -371,15 +377,24 @@ class AdminController extends Controller
 
         $roles = array_values(array_unique($validated['roles']));
 
-        // NIK ini tidak boleh sudah memiliki akun.
-        if (\App\Models\User::where('nik', $validated['nik'])->exists()) {
+        $penduduk = \App\Models\Penduduk::with('keluarga')
+            ->when($validated['penduduk_id'] ?? null, fn ($q, $id) => $q->whereKey($id), fn ($q) => $q->where('nik', $validated['nik']))
+            ->firstOrFail();
+
+        // Penduduk yang sudah punya akun aktif dikelola lewat Edit Peran. Akun warga yang belum
+        // pernah diaktifkan (link aktivasi belum dipakai) diambil alih: username dan password diganti
+        // isian admin, peran Warga dipertahankan, link aktivasi lama tidak berlaku lagi.
+        $akunLama = \App\Models\User::where('penduduk_id', $penduduk->id)->first();
+        if ($akunLama && $akunLama->status_akun !== 'Unverified') {
             return back()->withInput()->withErrors([
                 'nik' => 'Warga ini sudah memiliki akun. Gunakan Edit Peran pada akun tersebut.',
             ]);
         }
+        if ($akunLama && $akunLama->hasRole('Warga')) {
+            $roles = array_values(array_unique(array_merge($roles, ['Warga'])));
+        }
 
         // RT: default dari RT warga, tetapi bisa ditimpa pilihan admin. Wajib untuk peran RT.
-        $penduduk = \App\Models\Penduduk::with('keluarga')->where('nik', $validated['nik'])->first();
         $rtId = $validated['rt_id'] ?? optional(optional($penduduk)->keluarga)->rt_id;
         if (array_intersect($roles, $this->rolesButuhRt()) && ! $rtId) {
             return back()->withInput()->withErrors([
@@ -390,11 +405,14 @@ class AdminController extends Controller
             $rtId = null;
         }
 
-        $user = new \App\Models\User();
+        $user = $akunLama ?? new \App\Models\User();
         $user->fill([
-            'nik' => $validated['nik'],
+            'activation_token' => null,
+            'activation_token_created_at' => null,
+            'penduduk_id' => $penduduk->id,
+            'nik' => $penduduk->nik,
             'username' => $validated['username'],
-            'role' => $roles[0],
+            'role' => collect($roles)->first(fn ($r) => $r !== 'Warga') ?? $roles[0],
             'password' => $validated['password'],
             'status_akun' => 'Active',
             'nik_verified_at' => now(),
@@ -459,9 +477,9 @@ class AdminController extends Controller
             return null;
         }
 
-        // Keduanya ditaut lewat NIK kependudukan pada tabel pejabat.
-        if (empty($user->nik)) {
-            return 'Peran ' . implode(', ', $perluCek) . ' hanya untuk akun yang tertaut NIK kependudukan '
+        // Keduanya ditaut ke data penduduk (penduduk_id) pada tabel pejabat; NIK boleh kosong.
+        if (empty($user->penduduk_id)) {
+            return 'Peran ' . implode(', ', $perluCek) . ' hanya untuk akun yang tertaut ke data penduduk '
                 . 'dan sudah ditetapkan sebagai pejabat aktif di menu Kepengurusan.';
         }
 
@@ -469,7 +487,7 @@ class AdminController extends Controller
             if ($role === 'Ketua RW') {
                 $aktif = \App\Models\Pejabat::aktif()
                     ->where('jabatan', 'ketua_rw')
-                    ->where('penduduk_nik', $user->nik)
+                    ->where('penduduk_id', $user->penduduk_id)
                     ->exists();
                 if (! $aktif) {
                     return 'Akun ini belum terdaftar sebagai Ketua RW aktif di menu Kepengurusan. '
@@ -480,7 +498,7 @@ class AdminController extends Controller
             if ($role === 'Ketua RT') {
                 $aktif = \App\Models\Pejabat::aktif()
                     ->where('jabatan', 'ketua_rt')
-                    ->where('penduduk_nik', $user->nik)
+                    ->where('penduduk_id', $user->penduduk_id)
                     ->exists();
                 if (! $aktif) {
                     return 'Akun ini belum terdaftar sebagai Ketua RT aktif di menu Kepengurusan. '

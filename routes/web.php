@@ -161,6 +161,18 @@ Route::middleware(['auth', 'role:Admin Aplikasi'])->prefix('admin')->group(funct
 });
 
 // RW (Role: Admin RW, Ketua RW)
+// Import Penduduk tingkat RW (1 baris = 1 orang, RT per baris), untuk Admin RW dan Admin Aplikasi.
+// Didaftarkan sebelum grup RW agar /rw/penduduk/impor tidak tertangkap /rw/penduduk/{id}.
+Route::middleware(['auth', 'role:Admin RW,Admin Aplikasi'])->prefix('rw/penduduk/impor')->name('rw.penduduk.impor')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Rw\ImporPendudukController::class, 'form'])->name('');
+    Route::get('/template', [\App\Http\Controllers\Rw\ImporPendudukController::class, 'template'])->name('.template');
+    Route::post('/pratinjau', [\App\Http\Controllers\Rw\ImporPendudukController::class, 'pratinjau'])
+        ->middleware('throttle:20,1')->name('.pratinjau');
+    Route::post('/simpan', [\App\Http\Controllers\Rw\ImporPendudukController::class, 'simpan'])->name('.simpan');
+    Route::get('/link/{kunci}', [\App\Http\Controllers\Rw\ImporPendudukController::class, 'unduhLink'])
+        ->where('kunci', '[A-Za-z0-9]{32}')->name('.link');
+});
+
 Route::middleware(['auth', 'role:Admin RW,Ketua RW'])->prefix('rw')->name('rw.')->group(function () {
     Route::get('/dashboard', [RwController::class, 'dashboard'])->name('dashboard');
     Route::get('/rekap-iuran', [\App\Http\Controllers\SetoranRtController::class, 'rekapRw'])->name('rekap-iuran');

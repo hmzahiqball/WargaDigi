@@ -45,6 +45,11 @@
         <button type="button" class="btn btn-outline-success" style="border-radius: 0.5rem;" title="Export ke Excel" data-bs-toggle="modal" data-bs-target="#modalExportPenduduk">
             <i class="bi bi-file-earmark-excel me-1"></i> Export
         </button>
+        @if(! empty($k_['routeImpor']))
+            <a href="{{ route($k_['routeImpor']) }}" class="btn btn-success" style="border-radius: 0.5rem;" data-testid="btn-impor-penduduk">
+                <i class="bi bi-file-earmark-arrow-up me-1"></i> Import Penduduk (Excel)
+            </a>
+        @endif
         @if($k_['routeTambah'])
             @if($k_['routeTambah'] === 'rt.keluarga.create')
                 <a href="{{ route('rt.keluarga.impor') }}" class="btn btn-outline-success" style="border-radius: 0.5rem;" data-testid="btn-impor-kk">

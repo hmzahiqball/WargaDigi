@@ -22,7 +22,7 @@
                     <tr>
                         <td>
                             <span class="fw-semibold">{{ $p->penduduk->nama_lengkap ?? '(penduduk dihapus)' }}</span>
-                            <small class="d-block text-muted" style="font-family: monospace;">{{ $p->penduduk_nik }}</small>
+                            <small class="d-block text-muted" style="font-family: monospace;">{{ $p->penduduk_nik ?: 'NIK belum diisi' }}</small>
                         </td>
                         <td class="small">{{ $fmt($p->mulai_menjabat) }}</td>
                         <td class="small">{{ $fmt($p->selesai_menjabat) }}</td>
