@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Rw;
 
 use App\Http\Controllers\Controller;
-use App\Services\Keluarga\ImporPenduduk;
+use App\Services\Keluarga\ImporKeluarga;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -13,12 +13,13 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Import Penduduk tingkat RW (Admin RW dan Admin Aplikasi): satu baris = satu orang,
- * RT per baris. Dipakai antara lain untuk menyiapkan data kepengurusan.
+ * Import KK tingkat RW (Admin RW dan Admin Aplikasi). Formatnya sama dengan Import KK Ketua RT
+ * (satu baris = satu KK) ditambah kolom RT di depan; KK masuk ke RT per baris.
+ * Dipakai antara lain untuk menyiapkan data kepengurusan.
  */
 class ImporPendudukController extends Controller
 {
-    public function __construct(private ImporPenduduk $impor) {}
+    public function __construct(private ImporKeluarga $impor) {}
 
     public function form(): View
     {
@@ -27,30 +28,30 @@ class ImporPendudukController extends Controller
 
     public function template(): StreamedResponse
     {
-        $ss = $this->impor->template();
+        $ss = $this->impor->template(true);
 
         return response()->streamDownload(function () use ($ss) {
             (new Xlsx($ss))->save('php://output');
-        }, 'template-import-penduduk.xlsx', ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
+        }, 'template-import-kk-rw.xlsx', ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
     }
 
     public function pratinjau(Request $request): View|RedirectResponse
     {
         $request->validate([
-            'file' => ['required', 'file', 'mimes:xlsx,xls,csv', 'max:4096'],
+            'file' => ['required', 'file', 'mimes:xlsx,xls,csv', 'max:2048'],
         ], [
             'file.required' => 'Pilih file Excel terlebih dahulu.',
             'file.mimes' => 'File harus berformat .xlsx, .xls, atau .csv.',
-            'file.max' => 'Ukuran file maksimal 4 MB.',
+            'file.max' => 'Ukuran file maksimal 2 MB.',
         ]);
 
         try {
-            $pratinjau = $this->impor->pratinjau($request->file('file'), (string) $request->user()->getKey());
+            $pratinjau = $this->impor->pratinjau($request->file('file'), null, (string) $request->user()->getKey());
         } catch (SpreadsheetException|ReaderException $e) {
             return back()->withErrors(['file' => 'File tidak dapat dibaca. Pastikan file dibuat dari template Excel.']);
         }
 
-        if ($pratinjau['baris'] === 0) {
+        if ($pratinjau['baris'] === []) {
             return back()->withErrors(['file' => 'File tidak berisi data. Isi mulai baris ke-2 sesuai template.']);
         }
 
@@ -62,7 +63,7 @@ class ImporPendudukController extends Controller
         $request->validate(['kunci' => ['required', 'string', 'size:32']]);
 
         try {
-            $hasil = $this->impor->simpan((string) $request->user()->getKey(), $request->input('kunci'));
+            $hasil = $this->impor->simpan((string) $request->user()->getKey(), $request->input('kunci'), null);
         } catch (\RuntimeException $e) {
             return redirect()->route('rw.penduduk.impor')->withErrors(['file' => $e->getMessage()]);
         }
@@ -79,11 +80,11 @@ class ImporPendudukController extends Controller
         return response()->streamDownload(function () use ($data) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['RT', 'Nama Kepala Keluarga', 'No KK', 'No WhatsApp', 'Jumlah Anggota', 'Link Aktivasi'], ';');
+            fputcsv($out, ['RT', 'Nama Kepala Keluarga', 'No KK', 'No WhatsApp', 'Link Aktivasi'], ';');
             foreach ($data as $d) {
-                fputcsv($out, [$d['rt'], $d['nama'], "'".$d['no_kk'], "'".$d['no_wa'], $d['jumlah'], $d['link']], ';');
+                fputcsv($out, [$d['rt'], $d['nama'], "'".$d['no_kk'], "'".$d['no_wa'], $d['link']], ';');
             }
             fclose($out);
-        }, 'link-aktivasi-import-penduduk.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }, 'link-aktivasi-import-kk-rw.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 }

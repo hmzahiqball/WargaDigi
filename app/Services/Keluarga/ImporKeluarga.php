@@ -3,6 +3,7 @@
 namespace App\Services\Keluarga;
 
 use App\Models\Keluarga;
+use App\Models\MasterRt;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
@@ -13,10 +14,15 @@ use PhpOffice\PhpSpreadsheet\Cell\DataValidation;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 /**
- * Import data KK dari Excel oleh Ketua RT: satu baris = satu KK.
+ * Import data KK dari Excel: satu baris = satu KK.
  * Kolom: No KK, Nama Kepala Keluarga, Alamat Domisili, No WhatsApp, Status Warga.
+ *
+ * Dua tingkat dengan format yang sama:
+ * - Ketua RT ($rtId diisi): semua KK masuk ke RT akun Ketua RT.
+ * - RW ($rtId null, Admin RW / Admin Aplikasi): ada kolom RT di depan, KK masuk ke RT per baris.
  *
  * Alamat dari file disimpan sebagai alamat domisili. Untuk warga tetap alamat sesuai KK
  * langsung terisi (lihat dataKeluarga); warga tidak tetap melengkapinya sendiri.
@@ -39,52 +45,67 @@ class ImporKeluarga
 
     public function __construct(private PendaftaranKeluarga $pendaftaran) {}
 
+    /** Kolom template: tingkat RW punya kolom RT di depan. */
+    public static function kolom(bool $denganRt = false): array
+    {
+        return $denganRt ? ['RT', ...self::KOLOM] : self::KOLOM;
+    }
+
     /** Template Excel kosong: kolom No KK dan No WA berformat teks agar angka tidak berubah. */
-    public function template(): Spreadsheet
+    public function template(bool $denganRt = false): Spreadsheet
     {
         $ss = new Spreadsheet;
         $sheet = $ss->getActiveSheet()->setTitle('Data KK');
-        $sheet->fromArray(self::KOLOM, null, 'A1');
-        $sheet->getStyle('A1:E1')->getFont()->setBold(true);
-        $sheet->getStyle('A2:A1000')->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_TEXT);
-        $sheet->getStyle('D2:D1000')->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_TEXT);
-        // Satu baris contoh agar format jelas; baris ini dihapus pengguna sebelum mengunggah.
-        $sheet->setCellValueExplicit('A2', '3217000000000000', DataType::TYPE_STRING);
-        $sheet->setCellValue('B2', 'Contoh: Nama Kepala Keluarga');
-        $sheet->setCellValue('C2', 'Contoh: Jl. Melati No. 1');
-        $sheet->setCellValueExplicit('D2', '081200000000', DataType::TYPE_STRING);
-        $sheet->setCellValue('E2', 'Tetap');
+        $kolom = self::kolom($denganRt);
+        $huruf = fn (int $i) => chr(65 + $i + ($denganRt ? 1 : 0)); // posisi kolom data (No KK = 0)
+        $akhir = chr(64 + count($kolom));
 
-        // Kolom Status Warga berupa pilihan (dropdown) Tetap / Tidak Tetap.
-        $pilihan = new DataValidation;
-        $pilihan->setType(DataValidation::TYPE_LIST)
-            ->setErrorStyle(DataValidation::STYLE_STOP)
-            ->setAllowBlank(false)
-            ->setShowDropDown(true)
-            ->setShowErrorMessage(true)
-            ->setErrorTitle('Status Warga')
-            ->setError('Pilih Tetap atau Tidak Tetap.')
-            ->setShowInputMessage(true)
-            ->setPromptTitle('Status Warga')
-            ->setPrompt('Tetap = warga tetap RW ini. Tidak Tetap = pendatang/kontrak.')
-            ->setFormula1('"'.implode(',', array_keys(self::STATUS_WARGA)).'"');
-        $sheet->setDataValidation('E2:E1000', $pilihan);
-
-        foreach (['A' => 22, 'B' => 32, 'C' => 40, 'D' => 18, 'E' => 16] as $kolom => $lebar) {
-            $sheet->getColumnDimension($kolom)->setWidth($lebar);
+        $sheet->fromArray($kolom, null, 'A1');
+        $sheet->getStyle("A1:{$akhir}1")->getFont()->setBold(true);
+        foreach ([0, 3] as $i) {
+            $sheet->getStyle($huruf($i).'2:'.$huruf($i).'1000')->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_TEXT);
         }
+
+        // Satu baris contoh agar format jelas; baris ini dihapus pengguna sebelum mengunggah.
+        $sheet->setCellValueExplicit($huruf(0).'2', '3217000000000000', DataType::TYPE_STRING);
+        $sheet->setCellValue($huruf(1).'2', 'Contoh: Nama Kepala Keluarga');
+        $sheet->setCellValue($huruf(2).'2', 'Contoh: Jl. Melati No. 1');
+        $sheet->setCellValueExplicit($huruf(3).'2', '081200000000', DataType::TYPE_STRING);
+        $sheet->setCellValue($huruf(4).'2', 'Tetap');
+
+        $this->pilihan($sheet, $huruf(4).'2:'.$huruf(4).'1000', array_keys(self::STATUS_WARGA), 'Status Warga',
+            'Tetap = warga tetap RW ini. Tidak Tetap = pendatang/kontrak.', false);
+
+        $lebar = [22, 32, 40, 18, 16];
+        if ($denganRt) {
+            $daftarRt = MasterRt::orderBy('kode_rt')->pluck('kode_rt')->all() ?: ['01'];
+            $sheet->getStyle('A2:A1000')->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_TEXT);
+            $sheet->setCellValueExplicit('A2', $daftarRt[0], DataType::TYPE_STRING);
+            $this->pilihan($sheet, 'A2:A1000', $daftarRt, 'RT', 'Pilih RT tempat KK terdaftar.', false);
+            array_unshift($lebar, 8);
+        }
+        foreach ($lebar as $i => $l) {
+            $sheet->getColumnDimension(chr(65 + $i))->setWidth($l);
+        }
+
         $petunjuk = $ss->createSheet()->setTitle('Petunjuk');
-        $petunjuk->fromArray([
+        $baris = [
             ['Petunjuk pengisian'],
             ['1. Satu baris untuk satu Kartu Keluarga (KK). Hapus baris contoh sebelum mengunggah.'],
+        ];
+        if ($denganRt) {
+            $baris[] = ['   RT wajib dipilih dari daftar; KK masuk ke Manajemen Penduduk RT tersebut.'];
+        }
+        $baris = array_merge($baris, [
             ['2. No KK wajib 16 digit angka dan belum terdaftar.'],
-            ['3. Nama kepala keluarga dan alamat domisili (tempat tinggal sekarang) wajib diisi. Alamat sesuai KK dilengkapi warga sendiri.'],
+            ['3. Nama kepala keluarga dan alamat domisili (tempat tinggal sekarang) wajib diisi.'],
             ['4. No WhatsApp wajib, dipakai pemegang akun untuk masuk. Satu nomor hanya untuk satu KK.'],
-            ['5. Status Warga wajib dipilih dari daftar: Tetap atau Tidak Tetap.'],
-            ['6. NIK, alamat sesuai KK, tanggal lahir, dan data lain dilengkapi warga sendiri setelah akunnya aktif.'],
+            ['5. Status Warga wajib dipilih dari daftar: Tetap atau Tidak Tetap. Warga Tetap: alamat sesuai KK langsung terisi.'],
+            ['6. NIK, alamat sesuai KK warga tidak tetap, anggota keluarga, dan data lain dilengkapi warga sendiri setelah akunnya aktif.'],
             ['7. Maksimal '.self::MAKS_BARIS.' baris per file.'],
-        ], null, 'A1');
-        $petunjuk->getColumnDimension('A')->setWidth(95);
+        ]);
+        $petunjuk->fromArray($baris, null, 'A1');
+        $petunjuk->getColumnDimension('A')->setWidth(105);
         $ss->setActiveSheetIndex(0);
 
         return $ss;
@@ -92,12 +113,13 @@ class ImporKeluarga
 
     /**
      * Baca file lalu periksa setiap baris. Hasil disimpan di cache untuk langkah simpan.
+     * $rtId null = tingkat RW (RT dibaca dari kolom pertama).
      *
      * @return array{kunci: string, baris: array<int, array<string, mixed>>, valid: int, error: int}
      */
-    public function pratinjau(UploadedFile $file, string $rtId, string $userId): array
+    public function pratinjau(UploadedFile $file, ?string $rtId, string $userId): array
     {
-        $baris = $this->periksa($this->baca($file), $rtId);
+        $baris = $this->periksa($this->baca($file, $rtId === null), $rtId);
         $kunci = Str::random(32);
         Cache::put($this->kunciCache($userId, $kunci), ['rt_id' => $rtId, 'baris' => $baris], now()->addMinutes(self::MENIT_CACHE));
 
@@ -118,20 +140,24 @@ class ImporKeluarga
     /**
      * Simpan baris valid dari pratinjau. Setiap KK disimpan dalam transaksinya sendiri dan
      * diperiksa ulang, sehingga KK yang baru saja didaftarkan orang lain tidak tergandakan.
+     * $rtId harus sama dengan saat pratinjau (null untuk tingkat RW).
      *
      * @return array{disimpan: array<int, array<string, string>>, dilewati: array<int, array<string, mixed>>, kunci_hasil: string}
      */
-    public function simpan(string $userId, string $kunci, string $rtId): array
+    public function simpan(string $userId, string $kunci, ?string $rtId): array
     {
         $data = $this->ambilPratinjau($userId, $kunci);
-        if (! $data || $data['rt_id'] !== $rtId) {
+        if (! $data || ! array_key_exists('rt_id', $data) || $data['rt_id'] !== $rtId) {
             throw new \RuntimeException('Pratinjau tidak ditemukan atau sudah kedaluwarsa. Unggah ulang file Excel.');
         }
         Cache::forget($this->kunciCache($userId, $kunci));
 
         $calon = collect($data['baris'])->where('valid', true)->values();
         // Periksa ulang terhadap database terkini (pratinjau bisa berumur beberapa menit).
-        $ulang = collect($this->periksa($calon->map(fn ($b) => [$b['nomor'], $b['no_kk'], $b['nama'], $b['alamat'], $b['no_wa'], $b['status_label']])->all(), $rtId));
+        $ulang = collect($this->periksa($calon->map(fn ($b) => array_filter(
+            [$b['nomor'], $b['no_kk'], $b['nama'], $b['alamat'], $b['no_wa'], $b['status_label'], $rtId === null ? $b['rt'] : null],
+            fn ($v) => $v !== null
+        ))->all(), $rtId));
 
         $disimpan = [];
         $dilewati = [];
@@ -145,12 +171,13 @@ class ImporKeluarga
                 $hasil = $this->pendaftaran->daftarkan(
                     $this->dataKeluarga($b),
                     [['nama_lengkap' => $b['nama'], 'no_wa' => $b['no_wa'], 'alamat_domisili' => $b['alamat'], 'status_hubungan_keluarga' => 'Kepala Keluarga']],
-                    0, $rtId, $b['status_warga']
+                    0, $b['rt_id'], $b['status_warga']
                 );
                 $disimpan[] = [
                     'nama' => $b['nama'],
                     'no_kk' => $b['no_kk'],
                     'no_wa' => $b['no_wa'],
+                    'rt' => $b['rt'],
                     'keluarga_id' => $hasil['keluarga']->id,
                     'link' => route('aktivasi.token', ['token' => $hasil['token']]),
                 ];
@@ -171,7 +198,7 @@ class ImporKeluarga
     /**
      * Kolom keluarga dari satu baris impor. Alamat dari file selalu menjadi alamat domisili.
      * - Warga tetap: tinggal di RW ini, jadi alamat sesuai KK langsung terisi (alamat domisili +
-     *   RW/kelurahan/kecamatan/kabupaten/provinsi dari config wilayah; RT dari akun Ketua RT).
+     *   RW/kelurahan/kecamatan/kabupaten/provinsi dari config wilayah; RT dari baris/akun Ketua RT).
      * - Warga tidak tetap: alamat sesuai KK dikosongkan, dilengkapi warga lewat Ajukan Perubahan KK.
      *
      * @param  array<string, mixed>  $b
@@ -197,22 +224,23 @@ class ImporKeluarga
     }
 
     /**
-     * Baca baris data (tanpa header) sebagai teks: [nomor baris, no_kk, nama, alamat domisili, no_wa, status].
+     * Baca baris data (tanpa header) sebagai teks: [nomor baris, no_kk, nama, alamat domisili,
+     * no_wa, status] ditambah [rt] di akhir untuk tingkat RW (kolom RT ada di depan pada file).
      *
-     * @return array<int, array{0:int,1:string,2:string,3:string,4:string,5:string}>
+     * @return array<int, array<int, int|string>>
      */
-    public function baca(UploadedFile $file): array
+    public function baca(UploadedFile $file, bool $denganRt = false): array
     {
         $reader = IOFactory::createReaderForFile($file->getRealPath());
         $reader->setReadDataOnly(true);
         $sheet = $reader->load($file->getRealPath())->getSheet(0);
+        $kolom = $denganRt ? ['A', 'B', 'C', 'D', 'E', 'F'] : ['A', 'B', 'C', 'D', 'E'];
 
         $hasil = [];
         foreach ($sheet->getRowIterator(2) as $row) {
             $nilai = [];
-            foreach (['A', 'B', 'C', 'D', 'E'] as $kolom) {
-                $sel = $sheet->getCell($kolom.$row->getRowIndex());
-                $v = $sel->getValue();
+            foreach ($kolom as $k) {
+                $v = $sheet->getCell($k.$row->getRowIndex())->getValue();
                 // Angka besar dari Excel (mis. 3.217E+15) diubah ke teks tanpa notasi ilmiah.
                 if (is_float($v) || is_int($v)) {
                     $v = number_format((float) $v, 0, '', '');
@@ -221,6 +249,9 @@ class ImporKeluarga
             }
             if (implode('', $nilai) === '') {
                 continue;
+            }
+            if ($denganRt) {
+                $nilai[] = array_shift($nilai); // RT dipindah ke akhir
             }
             $hasil[] = [$row->getRowIndex(), ...$nilai];
             if (count($hasil) > self::MAKS_BARIS) {
@@ -233,30 +264,49 @@ class ImporKeluarga
 
     /**
      * Periksa baris: format, isian wajib, ganda di file, dan sudah terdaftar di database.
+     * $rtId null = tingkat RW: RT dibaca dari elemen ke-6 tiap baris dan harus ada di master RT.
      *
-     * @param  array<int, array{0:int,1:string,2:string,3:string,4:string,5?:string}>  $baris
+     * @param  array<int, array<int, int|string>>  $baris
      * @return array<int, array<string, mixed>>
      */
-    public function periksa(array $baris, string $rtId): array
+    public function periksa(array $baris, ?string $rtId): array
     {
         if (count($baris) > self::MAKS_BARIS) {
             $baris = array_slice($baris, 0, self::MAKS_BARIS + 1);
         }
-        $semuaKk = collect($baris)->map(fn ($b) => preg_replace('/\D/', '', $b[1]))->filter()->all();
+        $semuaKk = collect($baris)->map(fn ($b) => preg_replace('/\D/', '', (string) $b[1]))->filter()->all();
         $kkTerdaftar = Keluarga::whereIn('no_kk', $semuaKk)->pluck('no_kk')->flip();
         $waTerdaftar = $this->waTerdaftar();
+        $rtAkun = $rtId ? MasterRt::find($rtId) : null;
+        // Kode RT dicocokkan tanpa nol di depan ("1", "01", "001" = RT 01).
+        $rtMap = $rtId ? collect() : MasterRt::all()->keyBy(fn ($rt) => ltrim((string) $rt->kode_rt, '0') ?: '0');
 
         $kkDiFile = [];
         $waDiFile = [];
         $hasil = [];
         foreach ($baris as $i => $b) {
-            [$nomor, $kk, $nama, $alamat, $wa] = $b;
-            $status = $b[5] ?? '';
+            [$nomor, $kk, $nama, $alamat, $wa] = array_map(fn ($v) => is_string($v) ? $v : (string) $v, array_slice($b, 0, 5));
+            $nomor = (int) $b[0];
+            $status = (string) ($b[5] ?? '');
+            $rtTeks = (string) ($b[6] ?? '');
             $error = [];
             if ($i >= self::MAKS_BARIS) {
-                $hasil[] = ['nomor' => $nomor, 'no_kk' => $kk, 'nama' => $nama, 'alamat' => $alamat, 'no_wa' => $wa, 'status_label' => $status, 'status_warga' => null, 'valid' => false,
+                $hasil[] = ['nomor' => $nomor, 'no_kk' => $kk, 'nama' => $nama, 'alamat' => $alamat, 'no_wa' => $wa, 'status_label' => $status,
+                    'status_warga' => null, 'rt' => $rtTeks, 'rt_id' => null, 'valid' => false,
                     'error' => ['Melebihi batas '.self::MAKS_BARIS.' baris per file. Pecah menjadi beberapa file.']];
                 break;
+            }
+
+            // RT: dari akun Ketua RT, atau dari kolom RT (tingkat RW).
+            $rt = $rtAkun;
+            if (! $rtId) {
+                $kunciRt = ltrim(preg_replace('/\D/', '', $rtTeks), '0');
+                $rt = $rtTeks === '' ? null : ($rtMap[$kunciRt === '' ? '0' : $kunciRt] ?? null);
+                if ($rtTeks === '') {
+                    $error[] = 'RT wajib dipilih.';
+                } elseif (! $rt) {
+                    $error[] = "RT {$rtTeks} tidak terdaftar.";
+                }
             }
 
             $kkBersih = preg_replace('/[\s.\-]/', '', $kk);
@@ -314,6 +364,8 @@ class ImporKeluarga
                 'no_wa' => $waBersih !== '' ? $waBersih : $wa,
                 'status_label' => $statusLabel ?? $status,
                 'status_warga' => $statusWarga,
+                'rt' => $rt?->kode_rt ?? $rtTeks,
+                'rt_id' => $rt?->id ?? $rtId,
                 'valid' => $error === [],
                 'error' => $error,
             ];
@@ -358,6 +410,24 @@ class ImporKeluarga
     {
         return Keluarga::whereNotNull('no_wa')->pluck('no_wa')
             ->map(fn ($wa) => self::normalisasiWa($wa))->filter()->flip();
+    }
+
+    /** @param array<int, string> $daftar */
+    private function pilihan(Worksheet $sheet, string $rentang, array $daftar, string $judul, string $petunjuk, bool $bolehKosong): void
+    {
+        $v = new DataValidation;
+        $v->setType(DataValidation::TYPE_LIST)
+            ->setErrorStyle(DataValidation::STYLE_STOP)
+            ->setAllowBlank($bolehKosong)
+            ->setShowDropDown(true)
+            ->setShowErrorMessage(true)
+            ->setErrorTitle($judul)
+            ->setError('Pilih dari daftar.')
+            ->setShowInputMessage(true)
+            ->setPromptTitle($judul)
+            ->setPrompt($petunjuk)
+            ->setFormula1('"'.implode(',', $daftar).'"');
+        $sheet->setDataValidation($rentang, $v);
     }
 
     private function kunciCache(string $userId, string $kunci): string

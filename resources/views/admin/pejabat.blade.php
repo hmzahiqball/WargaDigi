@@ -21,7 +21,7 @@
         <p class="text-muted">Tetapkan Ketua, Sekretaris, dan Bendahara dari data penduduk. Setiap pergantian tersimpan sebagai riwayat untuk pelacakan. Nama Bendahara dan Ketua dipakai pada laporan keuangan dan resi pembayaran.</p>
     </div>
     <a href="{{ route('rw.penduduk.impor') }}" class="btn btn-outline-success" style="border-radius: 0.5rem;" data-testid="btn-impor-penduduk-pejabat">
-        <i class="bi bi-file-earmark-arrow-up me-1"></i> Import Data Penduduk
+        <i class="bi bi-file-earmark-arrow-up me-1"></i> Import Data KK
     </a>
 </div>
 
@@ -29,7 +29,7 @@
     <div class="alert alert-warning border-0 shadow-sm mb-4" style="border-radius: 0.75rem;" data-testid="pejabat-belum-ada-penduduk">
         <i class="bi bi-exclamation-triangle me-1"></i>
         Belum ada data penduduk untuk dipilih sebagai pengurus.
-        <a href="{{ route('rw.penduduk.impor') }}" class="alert-link">Import data penduduk</a> lebih dulu.
+        <a href="{{ route('rw.penduduk.impor') }}" class="alert-link">Import data KK</a> lebih dulu.
     </div>
 @endif
 

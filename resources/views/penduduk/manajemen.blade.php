@@ -47,7 +47,7 @@
         </button>
         @if(! empty($k_['routeImpor']))
             <a href="{{ route($k_['routeImpor']) }}" class="btn btn-success" style="border-radius: 0.5rem;" data-testid="btn-impor-penduduk">
-                <i class="bi bi-file-earmark-arrow-up me-1"></i> Import Penduduk (Excel)
+                <i class="bi bi-file-earmark-arrow-up me-1"></i> Import KK (Excel)
             </a>
         @endif
         @if($k_['routeTambah'])
